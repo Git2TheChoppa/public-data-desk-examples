@@ -138,10 +138,14 @@ test("4. Full HTTP server: landing, pricing, x402 402 challenge, live SEC EDGAR 
     assert.ok(paymentReqHeader, "Missing PAYMENT-REQUIRED header");
     const unpaidBody = await unpaidRes.json();
     assert.equal(unpaidBody.x402Version, 2);
-    assert.equal(unpaidBody.accepts[0].network, CONFIG.solanaNetworkV2);
-    assert.equal(unpaidBody.accepts[0].payTo, CONFIG.payToSolana);
-    assert.equal(unpaidBody.accepts[0].asset, CONFIG.solanaUsdcMint);
+    assert.equal(unpaidBody.accepts[0].network, CONFIG.baseNetworkV2);
+    assert.equal(unpaidBody.accepts[0].payTo, CONFIG.payToBase);
+    assert.equal(unpaidBody.accepts[0].asset, CONFIG.baseUsdcContract);
     assert.equal(unpaidBody.accepts[0].amount, "10000");
+    assert.equal(unpaidBody.accepts[1].network, CONFIG.solanaNetworkV2);
+    assert.equal(unpaidBody.accepts[1].payTo, CONFIG.payToSolana);
+    assert.equal(unpaidBody.accepts[1].asset, CONFIG.solanaUsdcMint);
+    assert.equal(unpaidBody.accepts[1].amount, "10000");
 
     // 4c. Self-serve Solana USDC API key claim + replay protection
     const claim1 = await fetch(`${base}/v1/keys/claim`, {

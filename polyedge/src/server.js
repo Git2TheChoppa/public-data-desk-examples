@@ -1,7 +1,7 @@
 import http from "node:http";
 import { CONFIG } from "./config.js";
 import { buildSnapshot, freeDashboard, freeSample, fullArbs, fullMovers, marketEdge } from "./polymarket.js";
-import { build402Payload, buildPaymentRequirements, verifyAndSettleX402 } from "./x402.js";
+import { build402Payload, buildPaymentRequirements, verifyAndSettleX402, getPayaiFeePayer } from "./x402.js";
 import { validateAndConsumeKey, verifyAndClaimSolanaKey } from "./keys.js";
 import { renderDashboard } from "./dashboard.js";
 import { handleMcpJsonRpc, mcpInfo } from "./mcp-http.js";
@@ -59,7 +59,7 @@ function extractApiKey(req) {
   return null;
 }
 
-async function gatePaidRequest(req, res, ep, resourceUrl, baseUrl) {
+async function gatePaidRequest(req, res, ep, resourceUrl, baseUrl, endpointKey = null) {
   const apiKey = extractApiKey(req);
   if (apiKey) {
     const check = validateAndConsumeKey(apiKey);
@@ -74,16 +74,16 @@ async function gatePaidRequest(req, res, ep, resourceUrl, baseUrl) {
     const requirements = await buildPaymentRequirements({ resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
     const settled = await verifyAndSettleX402(sig.trim(), requirements);
     if (settled.ok) return { rail: "x402", headers: { "PAYMENT-RESPONSE": settled.receiptHeader } };
-    const { body, headerValue } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
+    const { body, headerValue } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description, endpointKey });
     sendJson(res, 402, { ...body, paymentError: { reason: settled.reason, message: settled.message } }, { "PAYMENT-REQUIRED": headerValue });
     return null;
   }
-  const { body, headerValue } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
+  const { body, headerValue } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description, endpointKey });
   sendJson(res, 402, body, { "PAYMENT-REQUIRED": headerValue });
   return null;
 }
 
-async function checkPaidAccess(req, ep, resourceUrl, baseUrl) {
+async function checkPaidAccess(req, ep, resourceUrl, baseUrl, endpointKey = null) {
   const apiKey = extractApiKey(req);
   if (apiKey) {
     const check = validateAndConsumeKey(apiKey);
@@ -95,10 +95,10 @@ async function checkPaidAccess(req, ep, resourceUrl, baseUrl) {
     const requirements = await buildPaymentRequirements({ resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
     const settled = await verifyAndSettleX402(sig.trim(), requirements);
     if (settled.ok) return { ok: true, rail: "x402" };
-    const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
+    const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description, endpointKey });
     return { ok: false, status: 402, body: { ...body, paymentError: { reason: settled.reason, message: settled.message } } };
   }
-  const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description });
+  const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: ep.amountAtomic, description: ep.description, endpointKey });
   return { ok: false, status: 402, body };
 }
 
@@ -107,6 +107,14 @@ function pricing(baseUrl) {
     product: "PolyEdge Pro",
     publisher: CONFIG.publisher,
     payment: { chain: "Solana", asset: "USDC", mint: CONFIG.solanaUsdcMint, payTo: CONFIG.payToSolana },
+    x402: {
+      protocol: "x402 v2",
+      facilitator: CONFIG.payaiFacilitatorUrl,
+      networks: [
+        { chain: "Base", network: CONFIG.baseNetworkV2, asset: CONFIG.baseUsdcContract, payTo: CONFIG.payToBase },
+        { chain: "Solana", network: CONFIG.solanaNetworkV2, asset: CONFIG.solanaUsdcMint, payTo: CONFIG.payToSolana }
+      ]
+    },
     proKeys: Object.fromEntries(Object.entries(CONFIG.tiers).map(([k, t]) => [k, { name: t.name, priceUsdc: t.priceUsd, durationDays: t.durationDays, callQuota: t.quota }])),
     claim: { method: "POST", url: `${baseUrl}/v1/keys/claim`, body: { txSig: "<solana transaction signature>", tier: "monthly | quarterly", email: "optional" } },
     payPerCallX402: Object.values(CONFIG.endpoints).map((e) => ({ path: e.path, price: e.priceUsd, description: e.description })),
@@ -130,6 +138,30 @@ export function createPolyEdgeServer({ rpcFetch = fetch } = {}) {
         res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(glamaBody) });
         res.end(req.method === "HEAD" ? undefined : glamaBody);
         return;
+      }
+
+      if (req.method === "GET" && (pathname === "/.well-known/x402" || pathname === "/.well-known/x402.json")) {
+        const feePayer = await getPayaiFeePayer();
+        return sendJson(res, 200, {
+          version: 1,
+          x402Version: 2,
+          service: CONFIG.brand,
+          publisher: CONFIG.publisher,
+          facilitator: CONFIG.payaiFacilitatorUrl,
+          networks: [CONFIG.baseNetworkV2, CONFIG.solanaNetworkV2],
+          payTo: { base: CONFIG.payToBase, solana: CONFIG.payToSolana },
+          resources: Object.values(CONFIG.endpoints).map((ep) => `${baseUrl}${ep.path}`),
+          endpoints: Object.values(CONFIG.endpoints).map((ep) => ({
+            resource: `${baseUrl}${ep.path}`,
+            method: "GET",
+            description: ep.description,
+            mimeType: "application/json",
+            accepts: [
+              { scheme: "exact", network: CONFIG.baseNetworkV2, amount: ep.amountAtomic, asset: CONFIG.baseUsdcContract, payTo: CONFIG.payToBase, extra: { name: "USD Coin", version: "2" } },
+              { scheme: "exact", network: CONFIG.solanaNetworkV2, amount: ep.amountAtomic, asset: CONFIG.solanaUsdcMint, payTo: CONFIG.payToSolana, extra: { feePayer } }
+            ]
+          }))
+        });
       }
 
       if (req.method === "GET" && pathname === "/") return sendHtml(res, 200, renderDashboard(baseUrl));
@@ -165,7 +197,7 @@ export function createPolyEdgeServer({ rpcFetch = fetch } = {}) {
 
       if (req.method === "GET" && pathname === "/v1/arbs") {
         const ep = CONFIG.endpoints.arbs;
-        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl);
+        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "arbs");
         if (!gate) return;
         const s = await buildSnapshot();
         return sendJson(res, 200, fullArbs(s, { limit: Number(url.searchParams.get("limit") || 100), kind: url.searchParams.get("kind") }), gate.headers);
@@ -173,7 +205,7 @@ export function createPolyEdgeServer({ rpcFetch = fetch } = {}) {
 
       if (req.method === "GET" && pathname === "/v1/movers") {
         const ep = CONFIG.endpoints.movers;
-        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl);
+        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "movers");
         if (!gate) return;
         const s = await buildSnapshot();
         return sendJson(res, 200, fullMovers(s, { limit: Number(url.searchParams.get("limit") || 50) }), gate.headers);
@@ -182,7 +214,7 @@ export function createPolyEdgeServer({ rpcFetch = fetch } = {}) {
       const mm = pathname.match(/^\/v1\/markets\/([^/]+)$/);
       if (req.method === "GET" && mm) {
         const ep = CONFIG.endpoints.marketEdge;
-        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl);
+        const gate = await gatePaidRequest(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "marketEdge");
         if (!gate) return;
         const s = await buildSnapshot();
         const data = await marketEdge(s, decodeURIComponent(mm[1]));

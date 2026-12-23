@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { CONFIG } from "./config.js";
+import { buildBazaarDiscovery } from "./bazaar.js";
 
 let cachedFeePayer = CONFIG.defaultFeePayer;
 let feePayerFetchedAt = 0;
@@ -31,7 +32,23 @@ export async function getPayaiFeePayer() {
 
 export async function buildPaymentRequirements({ resourceUrl, amountAtomic, description }) {
   const feePayer = await getPayaiFeePayer();
-  return {
+  const baseReq = {
+    scheme: "exact",
+    network: CONFIG.baseNetworkV2,
+    amount: String(amountAtomic),
+    maxAmountRequired: String(amountAtomic),
+    resource: resourceUrl,
+    description,
+    mimeType: "application/json",
+    payTo: CONFIG.payToBase,
+    maxTimeoutSeconds: 60,
+    asset: CONFIG.baseUsdcContract,
+    extra: {
+      name: "USD Coin",
+      version: "2"
+    }
+  };
+  const solanaReq = {
     scheme: "exact",
     network: CONFIG.solanaNetworkV2,
     amount: String(amountAtomic),
@@ -46,6 +63,7 @@ export async function buildPaymentRequirements({ resourceUrl, amountAtomic, desc
       feePayer
     }
   };
+  return [baseReq, solanaReq];
 }
 
 export async function build402Payload({ baseUrl = CONFIG.publicBaseUrl, resourceUrl, amountAtomic, description, endpointKey = null }) {
@@ -53,16 +71,41 @@ export async function build402Payload({ baseUrl = CONFIG.publicBaseUrl, resource
   const body = {
     x402Version: 2,
     error: "Payment Required",
-    accepts: [requirements],
+    accepts: requirements,
     alternatives: {
       apiKeyHeader: "X-API-Key: pe_live_...",
       claimMonthlyKeyUrl: `${baseUrl}/v1/keys/claim`,
       pricingUrl: `${baseUrl}/v1/pricing`,
       freeSampleUrl: `${baseUrl}/v1/sample`
     },
+    ...(endpointKey ? buildBazaarDiscovery(endpointKey, { description }, resourceUrl) : {})
   };
   const headerValue = Buffer.from(JSON.stringify(body), "utf8").toString("base64");
   return { body, headerValue, requirements };
+}
+
+function selectMatchingRequirement(paymentPayload, requirementsOrList) {
+  const list = Array.isArray(requirementsOrList) ? requirementsOrList : [requirementsOrList];
+  const net = String(paymentPayload?.accepted?.network || paymentPayload?.network || "").toLowerCase();
+  if (net) {
+    const exact = list.find((r) => String(r.network).toLowerCase() === net);
+    if (exact) return exact;
+    if (net === "base" || net === "eip155:8453") {
+      const baseMatch = list.find((r) => r.network === CONFIG.baseNetworkV2);
+      if (baseMatch) return baseMatch;
+    }
+    if (net === "solana" || net.startsWith("solana:")) {
+      const solMatch = list.find((r) => r.network === CONFIG.solanaNetworkV2);
+      if (solMatch) return solMatch;
+    }
+  }
+  if (paymentPayload?.payload?.authorization || String(paymentPayload?.payload?.signature || "").startsWith("0x")) {
+    return list.find((r) => r.network === CONFIG.baseNetworkV2) || list[0];
+  }
+  if (paymentPayload?.payload?.transaction) {
+    return list.find((r) => r.network === CONFIG.solanaNetworkV2) || list[0];
+  }
+  return list[0];
 }
 
 function logRevenue(entry) {
@@ -80,7 +123,7 @@ function logRevenue(entry) {
   }
 }
 
-export async function verifyAndSettleX402(paymentHeaderRaw, requirements) {
+export async function verifyAndSettleX402(paymentHeaderRaw, requirementsOrList) {
   let paymentPayload;
   try {
     const decoded = Buffer.from(paymentHeaderRaw, "base64").toString("utf8");
@@ -93,6 +136,7 @@ export async function verifyAndSettleX402(paymentHeaderRaw, requirements) {
     }
   }
 
+  const requirements = selectMatchingRequirement(paymentPayload, requirementsOrList);
   const x402Version = paymentPayload?.x402Version || 2;
   const reqBody = {
     x402Version,
@@ -100,7 +144,7 @@ export async function verifyAndSettleX402(paymentHeaderRaw, requirements) {
     paymentRequirements: requirements
   };
 
-  // Step 1: Verify with PayAI Facilitator
+  // Step 1: Verify with Facilitator (PayAI supports both Base eip155:8453 and Solana)
   const verifyRes = await fetch(`${CONFIG.payaiFacilitatorUrl}/verify`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -116,7 +160,7 @@ export async function verifyAndSettleX402(paymentHeaderRaw, requirements) {
     };
   }
 
-  // Step 2: Settle with PayAI Facilitator
+  // Step 2: Settle with Facilitator
   const settleRes = await fetch(`${CONFIG.payaiFacilitatorUrl}/settle`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -132,8 +176,9 @@ export async function verifyAndSettleX402(paymentHeaderRaw, requirements) {
     };
   }
 
+  const isBase = String(requirements.network).startsWith("eip155:");
   logRevenue({
-    rail: "x402-solana-usdc",
+    rail: isBase ? "x402-base-usdc" : "x402-solana-usdc",
     network: settleJson.network || requirements.network,
     amountAtomic: requirements.amount,
     payer: settleJson.payer || null,

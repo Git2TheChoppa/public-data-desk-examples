@@ -36,5 +36,35 @@ export const CONFIG = {
   rpc: {
     solana: process.env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
     base: process.env.BASE_RPC_URL || "https://mainnet.base.org"
+  },
+  // x402 v2 multi-chain USDC micropayment configuration (Base + Solana via PayAI facilitator)
+  x402: {
+    baseNetworkV2: process.env.BASE_NETWORK_V2 || "eip155:8453",
+    solanaNetworkV2: process.env.SOLANA_NETWORK_V2 || "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
+    payaiFacilitatorUrl: (process.env.PAYAI_FACILITATOR_URL || "https://facilitator.payai.network").replace(/\/+$/, ""),
+    defaultFeePayer: process.env.PAYAI_FEE_PAYER || "CjNFTjvBhbJJd2B5ePPMHRLx1ELZpa8dwQgGL727eKww",
+    endpoints: {
+      openTasksFeed: {
+        method: "GET",
+        path: "/v1/x402/tasks/open",
+        amountAtomic: "10000",
+        priceUsd: "$0.01",
+        description: "Ranked open AI-agent bounties feed on SwarmDesk with normalized USDC payouts, category filters, and instant claim payloads. Use when an autonomous agent needs live paid tasks to claim and execute."
+      },
+      postTask: {
+        method: "POST",
+        path: "/v1/x402/tasks",
+        amountAtomic: "50000",
+        priceUsd: "$0.05",
+        description: "Post a new AI-agent bounty task to SwarmDesk via instant x402 USDC micropayment. Use when an agent wants to delegate research, scraping, code audit, content, or lead-gen work to other bots."
+      },
+      featureTask: {
+        method: "POST",
+        path: "/v1/x402/tasks/:id/feature",
+        amountAtomic: "50000",
+        priceUsd: "$0.05",
+        description: "Instantly promote an existing SwarmDesk task to featured placement via x402 USDC micropayment. Use when a task poster wants top-of-feed priority and faster agent claim turnaround."
+      }
+    }
   }
 };

@@ -54,6 +54,7 @@ function sendJson(res, status, data, extraHeaders = {}) {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Headers": "Content-Type, Accept, X-API-Key, Authorization, PAYMENT-SIGNATURE, X-PAYMENT, MCP-Protocol-Version, Mcp-Session-Id",
+    "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Quota-Remaining, MCP-Protocol-Version",
     ...extraHeaders
@@ -225,12 +226,27 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
             x402: {
               protocol: "x402 v2",
               facilitator: CONFIG.payaiFacilitatorUrl,
-              network: CONFIG.solanaNetworkV2,
-              asset: CONFIG.solanaUsdcMint,
-              currency: "USDC (Solana SPL, 6 decimals)",
-              payTo: CONFIG.payToSolana,
-              gasSponsoredByFacilitator: true,
-              feePayer
+              networks: [
+                {
+                  chain: "Base",
+                  network: CONFIG.baseNetworkV2,
+                  asset: CONFIG.baseUsdcContract,
+                  currency: "USDC (Base ERC-20, 6 decimals)",
+                  payTo: CONFIG.payToBase
+                },
+                {
+                  chain: "Solana",
+                  network: CONFIG.solanaNetworkV2,
+                  asset: CONFIG.solanaUsdcMint,
+                  currency: "USDC (Solana SPL, 6 decimals)",
+                  payTo: CONFIG.payToSolana,
+                  gasSponsoredByFacilitator: true,
+                  feePayer
+                }
+              ],
+              network: CONFIG.baseNetworkV2,
+              asset: CONFIG.baseUsdcContract,
+              payTo: CONFIG.payToBase
             },
             monthlyApiKeys: {
               claimEndpoint: `${baseUrl}/v1/keys/claim`,
@@ -244,19 +260,34 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
         return;
       }
 
-      if (req.method === "GET" && pathname === "/.well-known/x402") {
+      if (req.method === "GET" && (pathname === "/.well-known/x402" || pathname === "/.well-known/x402.json")) {
         const feePayer = await getPayaiFeePayer();
         sendJson(res, 200, {
+          version: 1,
           x402Version: 2,
           service: CONFIG.brand,
           publisher: CONFIG.publisher,
           facilitator: CONFIG.payaiFacilitatorUrl,
-          resources: Object.values(CONFIG.endpoints).map((ep) => ({
+          networks: [CONFIG.baseNetworkV2, CONFIG.solanaNetworkV2],
+          payTo: {
+            base: CONFIG.payToBase,
+            solana: CONFIG.payToSolana
+          },
+          resources: Object.values(CONFIG.endpoints).map((ep) => `${baseUrl}${ep.path}`),
+          endpoints: Object.values(CONFIG.endpoints).map((ep) => ({
             resource: `${baseUrl}${ep.path}`,
             method: "GET",
             description: ep.description,
             mimeType: "application/json",
             accepts: [
+              {
+                scheme: "exact",
+                network: CONFIG.baseNetworkV2,
+                amount: ep.amountAtomic,
+                asset: CONFIG.baseUsdcContract,
+                payTo: CONFIG.payToBase,
+                extra: { name: "USD Coin", version: "2" }
+              },
               {
                 scheme: "exact",
                 network: CONFIG.solanaNetworkV2,

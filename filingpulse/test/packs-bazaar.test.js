@@ -71,7 +71,9 @@ test("6. x402 v2 402 responses carry PayAI Bazaar extensions.bazaar for all 5 en
       assert.equal(bz.schema.type, "object");
       assert.equal(body.resource.serviceName, "FilingPulse");
       assert.ok(body.resource.url.startsWith(base));
-      assert.equal(body.accepts[0].payTo, CONFIG.payToSolana);
+      assert.equal(body.accepts[0].network, CONFIG.baseNetworkV2);
+      assert.equal(body.accepts[0].payTo, CONFIG.payToBase);
+      assert.equal(body.accepts[1].payTo, CONFIG.payToSolana);
       if (tmpl) {
         assert.equal(bz.routeTemplate, tmpl);
         assert.ok(bz.info.input.pathParams.ticker);

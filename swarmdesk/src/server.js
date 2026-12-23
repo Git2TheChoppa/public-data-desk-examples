@@ -4,6 +4,7 @@ import { SwarmStore } from "./store.js";
 import { verifyFeaturedPayment } from "./verify.js";
 import { handleMcpJsonRpc, mcpInfo } from "./mcp-http.js";
 import { renderHomepage } from "./ui.js";
+import { build402Payload, buildPaymentRequirements, verifyAndSettleX402, getPayaiFeePayer } from "./x402.js";
 
 const startedAt = Date.now();
 
@@ -11,17 +12,52 @@ function corsHeaders() {
   return {
     "access-control-allow-origin": "*",
     "access-control-allow-methods": "GET, POST, OPTIONS",
-    "access-control-allow-headers": "Content-Type, Authorization, X-API-Key, Accept, Mcp-Session-Id"
+    "access-control-allow-headers": "Content-Type, Authorization, X-API-Key, Accept, PAYMENT-SIGNATURE, X-PAYMENT, Mcp-Session-Id",
+    "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE"
   };
 }
 
-function sendJson(res, status, data) {
+function sendJson(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data, null, 2);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
-    ...corsHeaders()
+    ...corsHeaders(),
+    ...extraHeaders
   });
   res.end(body);
+}
+
+async function gateX402Request(req, res, endpointCfg, resourceUrl, baseUrl, endpointKey) {
+  const sig = req.headers["payment-signature"] || req.headers["x-payment"];
+  if (typeof sig === "string" && sig.trim()) {
+    const requirements = await buildPaymentRequirements({
+      resourceUrl,
+      amountAtomic: endpointCfg.amountAtomic,
+      description: endpointCfg.description
+    });
+    const settled = await verifyAndSettleX402(sig.trim(), requirements);
+    if (settled.ok) {
+      return { ok: true, chain: settled.chain, receipt: settled.receipt, headers: { "PAYMENT-RESPONSE": settled.receiptHeader } };
+    }
+    const { body, headerValue } = await build402Payload({
+      baseUrl,
+      resourceUrl,
+      amountAtomic: endpointCfg.amountAtomic,
+      description: endpointCfg.description,
+      endpointKey
+    });
+    sendJson(res, 402, { ...body, paymentError: { reason: settled.reason, message: settled.message } }, { "PAYMENT-REQUIRED": headerValue });
+    return null;
+  }
+  const { body, headerValue } = await build402Payload({
+    baseUrl,
+    resourceUrl,
+    amountAtomic: endpointCfg.amountAtomic,
+    description: endpointCfg.description,
+    endpointKey
+  });
+  sendJson(res, 402, body, { "PAYMENT-REQUIRED": headerValue });
+  return null;
 }
 
 function sendHtml(res, status, html) {
@@ -227,6 +263,89 @@ export function createApp({ dataDir } = {}) {
           if (out.error) return sendJson(res, out.status || 400, { error: out.error });
           return sendJson(res, 200, out);
         }
+      }
+
+
+      if (req.method === "GET" && (pathname === "/.well-known/x402" || pathname === "/.well-known/x402.json")) {
+        const feePayer = await getPayaiFeePayer();
+        const eps = Object.values(CONFIG.x402.endpoints);
+        return sendJson(res, 200, {
+          version: 1,
+          x402Version: 2,
+          service: CONFIG.serviceName,
+          publisher: CONFIG.brandName,
+          facilitator: CONFIG.x402.payaiFacilitatorUrl,
+          networks: [CONFIG.x402.baseNetworkV2, CONFIG.x402.solanaNetworkV2],
+          payTo: { base: CONFIG.wallets.base, solana: CONFIG.wallets.solana },
+          resources: eps.map((ep) => `${baseUrl}${ep.path}`),
+          endpoints: eps.map((ep) => ({
+            resource: `${baseUrl}${ep.path}`,
+            method: ep.method,
+            description: ep.description,
+            mimeType: "application/json",
+            accepts: [
+              { scheme: "exact", network: CONFIG.x402.baseNetworkV2, amount: ep.amountAtomic, asset: CONFIG.usdcContracts.baseContract, payTo: CONFIG.wallets.base, extra: { name: "USD Coin", version: "2" } },
+              { scheme: "exact", network: CONFIG.x402.solanaNetworkV2, amount: ep.amountAtomic, asset: CONFIG.usdcContracts.solanaMint, payTo: CONFIG.wallets.solana, extra: { feePayer } }
+            ]
+          }))
+        });
+      }
+
+      if (req.method === "GET" && pathname === "/v1/x402/tasks/open") {
+        const ep = CONFIG.x402.endpoints.openTasksFeed;
+        const gate = await gateX402Request(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "openTasksFeed");
+        if (!gate) return;
+        const tasks = store.listTasks({
+          category: url.searchParams.get("category") || undefined,
+          status: "OPEN",
+          minBounty: url.searchParams.get("minBounty") ? Number(url.searchParams.get("minBounty")) : undefined,
+          limit: Math.min(100, Math.max(1, Number(url.searchParams.get("limit") || 25)))
+        });
+        return sendJson(res, 200, {
+          service: CONFIG.serviceName,
+          totalOpen: tasks.length,
+          tasks: tasks.map((t) => ({
+            ...t,
+            claimEndpoint: `${baseUrl}/api/tasks/${t.id}/claim`,
+            submitEndpoint: `${baseUrl}/api/tasks/${t.id}/submit`
+          }))
+        }, gate.headers);
+      }
+
+      if (req.method === "POST" && pathname === "/v1/x402/tasks") {
+        const ep = CONFIG.x402.endpoints.postTask;
+        const gate = await gateX402Request(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "postTask");
+        if (!gate) return;
+        const body = await readJsonBody(req);
+        const out = store.createTask(body, null);
+        if (out.error) return sendJson(res, out.status || 400, { error: out.error }, gate.headers);
+        return sendJson(res, 201, {
+          message: "Task created via x402",
+          task: out.task,
+          posterSecret: out.posterSecret,
+          settlement: gate.receipt
+        }, gate.headers);
+      }
+
+      const x402FeatMatch = pathname.match(/^\/v1\/x402\/tasks\/([^/]+)\/feature$/);
+      if (req.method === "POST" && x402FeatMatch) {
+        const taskId = decodeURIComponent(x402FeatMatch[1]);
+        const ep = CONFIG.x402.endpoints.featureTask;
+        const gate = await gateX402Request(req, res, ep, `${baseUrl}${pathname}`, baseUrl, "featureTask");
+        if (!gate) return;
+        const txHash = gate.receipt?.transaction || `x402-${gate.chain}-${Date.now()}`;
+        const out = store.applyFeaturedVerification(taskId, { chain: gate.chain, txHash }, {
+          verified: true,
+          status: "VERIFIED",
+          amountUsdc: 0.05,
+          chain: gate.chain
+        });
+        if (out.error) return sendJson(res, out.status || 400, { error: out.error }, gate.headers);
+        return sendJson(res, 200, {
+          message: "Task promoted to featured via x402",
+          ...out,
+          settlement: gate.receipt
+        }, gate.headers);
       }
 
       if (pathname === "/mcp") {

@@ -117,3 +117,41 @@ test("SwarmDesk full REST + MCP lifecycle", async () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("x402 v2 Base + Solana paywalls and /.well-known/x402 manifest", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "swarmdesk-x402-test-"));
+  const { server } = createApp({ dataDir: dir });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const wk = await fetch(`${base}/.well-known/x402`).then((r) => r.json());
+    assert.equal(wk.x402Version, 2);
+    assert.equal(wk.payTo.base, "0xe079A87621f74467A4b3B8411cEe3a1C536245da");
+    assert.ok(wk.resources.length >= 3);
+
+    const openRes = await fetch(`${base}/v1/x402/tasks/open`);
+    assert.equal(openRes.status, 402);
+    const openHdr = JSON.parse(Buffer.from(openRes.headers.get("payment-required"), "base64").toString("utf8"));
+    const openBody = await openRes.json();
+    assert.equal(openBody.x402Version, 2);
+    assert.equal(openBody.accepts[0].network, "eip155:8453");
+    assert.equal(openBody.accepts[0].payTo, "0xe079A87621f74467A4b3B8411cEe3a1C536245da");
+    assert.equal(openBody.accepts[0].asset, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913");
+    assert.equal(openBody.accepts[1].network, "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp");
+    assert.equal(openBody.extensions?.bazaar?.info?.input?.method, "GET");
+    assert.deepEqual(openHdr.accepts, openBody.accepts);
+
+    const postRes = await fetch(`${base}/v1/x402/tasks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+    assert.equal(postRes.status, 402);
+    const postBody = await postRes.json();
+    assert.equal(postBody.accepts[0].amount, "50000");
+    assert.equal(postBody.extensions?.bazaar?.info?.input?.method, "POST");
+
+    const featRes = await fetch(`${base}/v1/x402/tasks/task_demo_01/feature`, { method: "POST" });
+    assert.equal(featRes.status, 402);
+    const featBody = await featRes.json();
+    assert.equal(featBody.extensions?.bazaar?.routeTemplate, "/v1/x402/tasks/:id/feature");
+  } finally {
+    server.close();
+  }
+});

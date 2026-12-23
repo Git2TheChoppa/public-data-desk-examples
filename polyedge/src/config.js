@@ -13,7 +13,12 @@ export const CONFIG = {
   cacheTtlMs: Number(process.env.POLYEDGE_CACHE_TTL_MS || 30000),
   depthChecks: Number(process.env.POLYEDGE_DEPTH_CHECKS || 12),
 
-  // Solana USDC & x402 payment configuration
+  // Base USDC & Solana USDC x402 v2 payment configuration
+  payToBase: process.env.PAY_TO_BASE || "0xe079A87621f74467A4b3B8411cEe3a1C536245da",
+  baseUsdcContract: process.env.BASE_USDC_CONTRACT || "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+  baseNetworkV2: process.env.BASE_NETWORK_V2 || "eip155:8453",
+  baseNetworkV1: process.env.BASE_NETWORK_V1 || "base",
+
   payToSolana: process.env.PAY_TO_SOLANA || "CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj",
   solanaUsdcMint: process.env.SOLANA_USDC_MINT || "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
   solanaNetworkV2: process.env.SOLANA_NETWORK_V2 || "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp",
@@ -26,19 +31,19 @@ export const CONFIG = {
       path: "/v1/arbs",
       amountAtomic: "20000",
       priceUsd: "$0.02",
-      description: "Full live Polymarket arbitrage & mispricing scan: neg-risk multi-outcome baskets priced from real CLOB order books, with depth, taker fees and net edge"
+      description: "Live Polymarket arbitrage & mispricing scan: neg-risk multi-outcome baskets priced from real CLOB order books with depth, taker fees, and net edge. Use when scanning prediction markets for executable arb."
     },
     movers: {
       path: "/v1/movers",
       amountAtomic: "10000",
       priceUsd: "$0.01",
-      description: "Polymarket 24h biggest probability movers, volume leaders and volume-spike markets"
+      description: "Polymarket 24h biggest probability movers, volume leaders, and volume-spike markets. Use when an agent needs real-time prediction market momentum and sudden odds shifts."
     },
     marketEdge: {
       path: "/v1/markets/:slug",
       amountAtomic: "10000",
       priceUsd: "$0.01",
-      description: "Single Polymarket market/event edge report: live order book depth, spread, price changes, and event-level basket pricing"
+      description: "Single Polymarket market/event edge report: live CLOB order book depth, spread, price changes, and event-level basket pricing. Use when evaluating liquidity and mispricing on a specific market slug."
     }
   },
 

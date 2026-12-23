@@ -41,8 +41,16 @@ test("PolyEdge live end-to-end", async () => {
     assert.equal(raw.status, 402);
     const p = JSON.parse(raw.body);
     assert.equal(p.x402Version, 2);
-    assert.equal(p.accepts[0].payTo, "CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj");
+    assert.equal(p.accepts[0].network, "eip155:8453");
+    assert.equal(p.accepts[0].payTo, "0xe079A87621f74467A4b3B8411cEe3a1C536245da");
+    assert.equal(p.accepts[1].network, "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp");
+    assert.equal(p.accepts[1].payTo, "CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj");
     assert.ok(p.accepts[0].resource.startsWith("https://polyedge.onrender.com/"));
+    assert.ok(p.extensions?.bazaar?.info?.input?.type === "http");
+    assert.equal(p.resource?.serviceName, "PolyEdge");
+    const wk = await fetch(base + "/.well-known/x402").then((x) => x.json());
+    assert.equal(wk.x402Version, 2);
+    assert.ok(wk.resources.length >= 3);
     const rpc = (body, headers = {}) => fetch(base + "/mcp", { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", ...headers }, body: JSON.stringify(body) }).then((x) => x.json());
     const init = await rpc({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } });
     assert.equal(init.result.serverInfo.name, "polyedge-mcp");
