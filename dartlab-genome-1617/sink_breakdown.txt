@@ -1,0 +1,3 @@
+graphs=300
+one_sink_scc=242 one_sink_scc_limit_equals_global_mean=242
+several_sink_sccs=58 several_sink_sccs_some_sink_not_global_mean=58
