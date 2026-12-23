@@ -135,3 +135,11 @@ Then ask your agent things like "Show me the latest Form 4 insider sales at NVDA
 - Issues and feature requests: open an issue in this repo.
 
 MIT licensed. Built by Public Data Desk.
+
+## x402 Base USDC & Solana USDC Pay-Per-Call Endpoints
+
+All three hosted Public Data Desk services support **x402 v2** (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) with **Base Mainnet USDC (`eip155:8453`)** and **Solana Mainnet USDC** plus `extensions.bazaar` discovery and `/.well-known/x402`:
+
+- **FilingPulse**: `https://filingpulse-api-0s4g.onrender.com/.well-known/x402`
+- **PolyEdge**: `https://polyedge-4m8z.onrender.com/.well-known/x402`
+- **SwarmDesk**: `https://swarmdesk.onrender.com/.well-known/x402`
