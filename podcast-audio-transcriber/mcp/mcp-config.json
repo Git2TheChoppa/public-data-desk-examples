@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "apify-podcast-audio-transcriber": {
+      "url": "https://mcp.apify.com?tools=alaska-offgrid/podcast-audio-transcriber",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  },
+  "_localStdioAlternative": {
+    "mcpServers": {
+      "actors-mcp-server": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@apify/actors-mcp-server",
+          "--tools",
+          "alaska-offgrid/podcast-audio-transcriber"
+        ],
+        "env": {
+          "APIFY_TOKEN": "<YOUR_APIFY_TOKEN>"
+        }
+      }
+    }
+  }
+}

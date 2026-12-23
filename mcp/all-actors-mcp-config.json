@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "apify-public-data-desk": {
+      "url": "https://mcp.apify.com?tools=alaska-offgrid/sec-edgar-filings-monitor,alaska-offgrid/career-site-jobs-monitor,alaska-offgrid/website-contact-finder,alaska-offgrid/email-list-cleaner,alaska-offgrid/podcast-audio-transcriber",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  }
+}

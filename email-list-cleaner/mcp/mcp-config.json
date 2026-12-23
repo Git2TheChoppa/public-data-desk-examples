@@ -1,0 +1,26 @@
+{
+  "mcpServers": {
+    "apify-email-list-cleaner": {
+      "url": "https://mcp.apify.com?tools=alaska-offgrid/email-list-cleaner",
+      "headers": {
+        "Authorization": "Bearer <YOUR_APIFY_TOKEN>"
+      }
+    }
+  },
+  "_localStdioAlternative": {
+    "mcpServers": {
+      "actors-mcp-server": {
+        "command": "npx",
+        "args": [
+          "-y",
+          "@apify/actors-mcp-server",
+          "--tools",
+          "alaska-offgrid/email-list-cleaner"
+        ],
+        "env": {
+          "APIFY_TOKEN": "<YOUR_APIFY_TOKEN>"
+        }
+      }
+    }
+  }
+}
