@@ -1,0 +1,34 @@
+{
+  "name": "filingpulse",
+  "version": "1.0.0",
+  "description": "Real-Time SEC Form 4 Insider Trading, Cluster-Buy & Material Events API + MCP Server with x402 Solana USDC micropayments (by Public Data Desk)",
+  "type": "module",
+  "main": "src/server.js",
+  "bin": {
+    "filingpulse-server": "./src/server.js",
+    "filingpulse-mcp": "./src/mcp.js"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "mcp": "node src/mcp.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "sec",
+    "edgar",
+    "form-4",
+    "insider-trading",
+    "cluster-buys",
+    "x402",
+    "solana",
+    "usdc",
+    "mcp",
+    "ai-agents",
+    "finance-api"
+  ],
+  "author": "Public Data Desk <ekhobot@mail.grokbot.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
