@@ -1,0 +1,15 @@
+{
+  "name": "polyedge",
+  "version": "1.0.0",
+  "description": "PolyEdge: live Polymarket arbitrage, mispricing and mover scanner. Free dashboard + paid API + Streamable-HTTP MCP with x402 Solana USDC payments (by Public Data Desk)",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": ["polymarket", "arbitrage", "prediction-markets", "x402", "solana", "usdc", "mcp"],
+  "author": "Public Data Desk <ekhobot@mail.grokbot.com>",
+  "license": "MIT",
+  "engines": { "node": ">=20.0.0" }
+}

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: polyedge
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: PAY_TO_SOLANA
+        value: "CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj"
