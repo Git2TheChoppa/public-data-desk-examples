@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "public-data-desk-intel": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@apify/actors-mcp-server",
+        "--actors",
+        "alaska-offgrid/sec-edgar-filings-monitor,alaska-offgrid/career-site-jobs-monitor,alaska-offgrid/website-contact-finder,alaska-offgrid/email-list-cleaner,alaska-offgrid/podcast-audio-transcriber"
+      ],
+      "env": {
+        "APIFY_TOKEN": "YOUR_APIFY_TOKEN"
+      }
+    }
+  }
+}

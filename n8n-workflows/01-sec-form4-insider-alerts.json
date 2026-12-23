@@ -1,0 +1,475 @@
+{
+  "name": "Public Data Desk — 01 SEC Form 4 Insider Cluster-Buy & C-Suite Alerts",
+  "nodes": [
+    {
+      "id": "87e41b20-880d-4cf4-a9d3-62990de6969f",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -160
+      ],
+      "parameters": {
+        "content": "## 01 SEC Form 4 Insider Alerts\n**Built by Public Data Desk**\n\n### Quick Setup\n1. Open **Set Config** and add your `tickers`, `minTransactionUsd`, and `APIFY_TOKEN` (or toggle `useFreeSecEdgar: true` for free SEC EDGAR submissions).\n2. Connect your **Slack**, **Discord Webhook**, and **Google Sheets** credentials.\n3. Click **Test workflow** or enable the schedule trigger.\n\n**Apify Actor:** `alaska-offgrid/sec-edgar-filings-monitor`\nhttps://apify.com/alaska-offgrid/sec-edgar-filings-monitor",
+        "width": 420,
+        "height": 300,
+        "color": 4
+      }
+    },
+    {
+      "id": "45fc0647-d5c7-410b-abcb-7ffe502cdb60",
+      "name": "Every 30 Minutes (Market Hours)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -140,
+        -80
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "724a5d58-7023-4934-ac7d-24e1f5c8435f",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b309d908-d243-4404-ad3e-a0b157a81e6f",
+      "name": "Set Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "tickers",
+              "value": "=[\"AAPL\",\"NVDA\",\"MSFT\",\"PLTR\",\"CRWD\"]",
+              "type": "array"
+            },
+            {
+              "id": "c2",
+              "name": "minTransactionUsd",
+              "value": 100000,
+              "type": "number"
+            },
+            {
+              "id": "c3",
+              "name": "clusterMinInsiders",
+              "value": 2,
+              "type": "number"
+            },
+            {
+              "id": "c4",
+              "name": "useFreeSecEdgar",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "c5",
+              "name": "apifyToken",
+              "value": "={{ $env.APIFY_TOKEN || 'YOUR_APIFY_TOKEN' }}",
+              "type": "string"
+            },
+            {
+              "id": "c6",
+              "name": "discordWebhookUrl",
+              "value": "={{ $env.DISCORD_WEBHOOK_URL || '' }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "16a5d116-9b30-4606-a892-a8af1edb7c6d",
+      "name": "Use Free SEC EDGAR?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        360,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond1",
+              "leftValue": "={{ $json.useFreeSecEdgar }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "0285ef3e-6fdd-43ae-acb2-9687ea36d9c5",
+      "name": "Fetch SEC EDGAR Ticker Map (Free)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        -100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.sec.gov/files/company_tickers.json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "PublicDataDesk/1.0 (contact@publicdatadesk.io)"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      }
+    },
+    {
+      "id": "9113864d-4ded-424d-af24-fff4c8064826",
+      "name": "Fetch Parsed Form 4 via Apify",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        620,
+        140
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/alaska-offgrid~sec-edgar-filings-monitor/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tickers: $json.tickers, formTypes: ['4'], maxFilingsPerCompany: 10, parseForm4Transactions: true, includeKeyFinancials: false }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      }
+    },
+    {
+      "id": "de205026-b51a-45a2-a017-299f30f19fc9",
+      "name": "Detect Cluster Buys & C-Suite Trades",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        900,
+        20
+      ],
+      "parameters": {
+        "jsCode": "const cfg = $('Set Config').first().json;\nconst minUsd = Number(cfg.minTransactionUsd || 100000);\nconst clusterMin = Number(cfg.clusterMinInsiders || 2);\nconst staticData = $getWorkflowStaticData('global');\nif (!staticData.seenAccessions) staticData.seenAccessions = {};\n\nconst items = $input.all().map(i => i.json);\nconst cSuiteRegex = /(chief executive|ceo|chief financial|cfo|president|chairman|director|10% owner)/i;\n\nconst buys = [];\nfor (const f of items) {\n  const acc = f.accessionNumber || f.id || '';\n  if (!acc || staticData.seenAccessions[acc]) continue;\n\n  const txs = Array.isArray(f.transactions) ? f.transactions : [f];\n  for (const tx of txs) {\n    const code = String(tx.transactionCode || tx.code || '').toUpperCase();\n    if (code !== 'P') continue; // Open-market purchases only\n    const shares = Number(tx.shares || tx.transactionShares || 0);\n    const price = Number(tx.pricePerShare || tx.transactionPrice || 0);\n    const usd = Number(tx.totalValue || (shares * price) || 0);\n    if (usd < minUsd) continue;\n\n    const title = String(f.insiderTitle || f.officerTitle || tx.insiderTitle || 'Insider');\n    const isCSuite = cSuiteRegex.test(title);\n    buys.push({\n      accessionNumber: acc,\n      ticker: String(f.ticker || f.issuerTradingSymbol || 'UNKNOWN').toUpperCase(),\n      company: f.companyName || f.issuerName || '',\n      insiderName: f.insiderName || f.reportingOwnerName || 'Unknown Insider',\n      insiderTitle: title,\n      isCSuite,\n      shares,\n      pricePerShare: price,\n      totalUsd: Math.round(usd),\n      filingDate: f.filingDate || new Date().toISOString().slice(0, 10),\n      filingUrl: f.filingUrl || f.documentUrl || 'https://www.sec.gov/edgar/searchedgar/companysearch'\n    });\n  }\n  staticData.seenAccessions[acc] = Date.now();\n}\n\n// Group by ticker to identify cluster buys\nconst byTicker = {};\nfor (const b of buys) {\n  if (!byTicker[b.ticker]) byTicker[b.ticker] = new Set();\n  byTicker[b.ticker].add(b.insiderName);\n}\n\nconst alerts = buys\n  .map(b => {\n    const distinctInsiders = byTicker[b.ticker]?.size || 1;\n    const isClusterBuy = distinctInsiders >= clusterMin;\n    const signalType = isClusterBuy ? 'CLUSTER_BUY' : (b.isCSuite ? 'CSUITE_BUY' : 'LARGE_BUY');\n    const summary = `[${signalType}] ${b.ticker} — ${b.insiderName} (${b.insiderTitle}) bought ${b.shares.toLocaleString()} shares @ $${b.pricePerShare.toFixed(2)} ($${b.totalUsd.toLocaleString()})`;\n    return { ...b, distinctInsiders, isClusterBuy, signalType, summary };\n  })\n  .filter(b => b.isClusterBuy || b.isCSuite || b.totalUsd >= minUsd * 2);\n\n// Prune old staticData keys (>500 entries)\nconst keys = Object.keys(staticData.seenAccessions);\nif (keys.length > 500) {\n  for (const k of keys.slice(0, keys.length - 500)) delete staticData.seenAccessions[k];\n}\n\nreturn alerts.map(a => ({ json: a }));"
+      }
+    },
+    {
+      "id": "8c6c2b8d-eaa5-47e5-a25b-52346f4e6d8e",
+      "name": "Has Qualifying Alerts?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "has1",
+              "leftValue": "={{ $json.ticker }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "2a9e2824-f51a-468c-a4a9-519d70f13ce7",
+      "name": "Send Slack Insider Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#sec-insider-alerts",
+          "mode": "name"
+        },
+        "text": "={{ ':rotating_light: *' + $json.signalType + '* | `' + $json.ticker + '`\\n' + $json.summary + '\\n<' + $json.filingUrl + '|View SEC Form 4 Filing>' }}"
+      }
+    },
+    {
+      "id": "0e8f0046-76ab-47e2-a0b8-79fff3403d89",
+      "name": "Send Discord Webhook Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Set Config').first().json.discordWebhookUrl || 'https://discord.com/api/webhooks/REPLACE_ME' }}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: '**' + $json.signalType + '** `' + $json.ticker + '` — ' + $json.summary + ' (' + $json.filingUrl + ')' }) }}"
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "1227ccde-35a7-4e1a-ac10-b567b04ca471",
+      "name": "Log to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1440,
+        220
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Insider_Alerts",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "b905bc42-07d5-4d8e-a732-c5fb823e37e5",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        900,
+        320
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "877fcb9c-58ef-4968-a948-b225dd04c303",
+      "name": "Notify Slack on Failure",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1160,
+        320
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#automation-errors",
+          "mode": "name"
+        },
+        "text": "={{ ':warning: Workflow failed: ' + $json.workflow.name + ' — ' + ($json.execution?.error?.message || 'Unknown error') }}"
+      }
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes (Market Hours)": {
+      "main": [
+        [
+          {
+            "node": "Set Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Config": {
+      "main": [
+        [
+          {
+            "node": "Use Free SEC EDGAR?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Use Free SEC EDGAR?": {
+      "main": [
+        [
+          {
+            "node": "Fetch SEC EDGAR Ticker Map (Free)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Parsed Form 4 via Apify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SEC EDGAR Ticker Map (Free)": {
+      "main": [
+        [
+          {
+            "node": "Detect Cluster Buys & C-Suite Trades",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Parsed Form 4 via Apify": {
+      "main": [
+        [
+          {
+            "node": "Detect Cluster Buys & C-Suite Trades",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Cluster Buys & C-Suite Trades": {
+      "main": [
+        [
+          {
+            "node": "Has Qualifying Alerts?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Qualifying Alerts?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Insider Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Discord Webhook Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Notify Slack on Failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "public-data-desk-pack-v1"
+  },
+  "tags": [
+    {
+      "name": "Public Data Desk"
+    },
+    {
+      "name": "SEC EDGAR"
+    },
+    {
+      "name": "Finance"
+    }
+  ]
+}

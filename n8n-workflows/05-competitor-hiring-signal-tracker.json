@@ -1,0 +1,367 @@
+{
+  "name": "Public Data Desk — 05 Competitor Hiring Signal Tracker (Greenhouse/Lever/Ashby)",
+  "nodes": [
+    {
+      "id": "e30e9294-0520-4a18-ad39-eb2d80cb8073",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        -160
+      ],
+      "parameters": {
+        "content": "## 05 Competitor Hiring Signal Tracker\n**Built by Public Data Desk**\n\nTracks Greenhouse, Lever, Ashby, and Workable career pages for your competitors every morning, diffs brand-new roles using n8n static data, classifies strategic signals (`EXEC_LEADERSHIP`, `AI_ML_INVESTMENT`, `SALES_EXPANSION`, `SECURITY`), and alerts Slack + logs to Google Sheets & Postgres.\n\n**Apify Actor:** `alaska-offgrid/career-site-jobs-monitor`\nhttps://apify.com/alaska-offgrid/career-site-jobs-monitor",
+        "width": 420,
+        "height": 300,
+        "color": 4
+      }
+    },
+    {
+      "id": "44ad318f-ee35-41b7-aa9a-48366bde1bdc",
+      "name": "Daily at 8:00 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -140,
+        -60
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c1aa105c-d272-4018-af9d-69e557993a73",
+      "name": "Manual Test Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        120
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "cdefe18c-74e0-4fd8-a3d8-9835f10b35b3",
+      "name": "Set Competitor Watchlist",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        120,
+        20
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "h1",
+              "name": "companies",
+              "value": "=[\"stripe\",\"https://jobs.lever.co/spotify\",\"ramp.com\",\"workable:huggingface\"]",
+              "type": "array"
+            },
+            {
+              "id": "h2",
+              "name": "maxItemsPerCompany",
+              "value": 50,
+              "type": "number"
+            },
+            {
+              "id": "h3",
+              "name": "apifyToken",
+              "value": "={{ $env.APIFY_TOKEN || 'YOUR_APIFY_TOKEN' }}",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e7310b71-49da-4921-a906-72c8cc31234a",
+      "name": "Scrape Competitor Career Pages (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        20
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/alaska-offgrid~career-site-jobs-monitor/run-sync-get-dataset-items",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "token",
+              "value": "={{ $json.apifyToken }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ companies: $json.companies, keywords: [], remoteOnly: false, maxItemsPerCompany: $json.maxItemsPerCompany, includeDescription: false }) }}",
+        "options": {
+          "timeout": 180000
+        }
+      }
+    },
+    {
+      "id": "79934d7b-5f0f-4273-a7a4-34c2dae4d818",
+      "name": "Diff New Roles & Tag Strategic Signals",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        20
+      ],
+      "parameters": {
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nif (!staticData.seenJobs) staticData.seenJobs = {};\n\nfunction classify(title) {\n  const t = String(title || '').toLowerCase();\n  if (/\\b(vp|vice president|chief|head of|svp|evp|director)\\b/.test(t)) return 'EXEC_LEADERSHIP';\n  if (/\\b(ai|llm|machine learning|ml engineer|research scientist|genai)\\b/.test(t)) return 'AI_ML_INVESTMENT';\n  if (/\\b(account executive|enterprise sales|gtm|revenue|partnerships|sdr|bdr)\\b/.test(t)) return 'SALES_EXPANSION';\n  if (/\\b(security|appsec|infosec|compliance|grc|soc)\\b/.test(t)) return 'SECURITY_COMPLIANCE';\n  return 'GENERAL';\n}\n\nconst newRoles = [];\nfor (const item of $input.all()) {\n  const j = item.json;\n  const id = j.id || j.jobId || j.url || `${j.company}::${j.title}`;\n  if (!id || staticData.seenJobs[id]) continue;\n  staticData.seenJobs[id] = Date.now();\n  const signal = classify(j.title);\n  newRoles.push({\n    json: {\n      jobId: String(id),\n      company: j.company || j.companyName || 'Unknown',\n      title: j.title || 'Untitled Role',\n      signalCategory: signal,\n      isHighSignal: signal !== 'GENERAL',\n      location: j.location || 'Unspecified',\n      department: j.department || '',\n      salary: j.salary || j.compensation || '',\n      ats: j.ats || j.source || '',\n      url: j.url || j.applyUrl || '',\n      detectedAt: new Date().toISOString()\n    }\n  });\n}\n\n// Keep staticData bounded\nconst keys = Object.keys(staticData.seenJobs);\nif (keys.length > 5000) {\n  for (const k of keys.slice(0, keys.length - 5000)) delete staticData.seenJobs[k];\n}\nreturn newRoles;"
+      }
+    },
+    {
+      "id": "00f3a2c9-1230-4ead-aec4-db7097db94c6",
+      "name": "Is High-Signal Role?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        20
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "sig1",
+              "leftValue": "={{ $json.isHighSignal }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "468498e0-d42d-41b8-a8b3-e15951c67bd3",
+      "name": "Alert Slack Hiring Channel",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        -100
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#competitor-intel",
+          "mode": "name"
+        },
+        "text": "={{ ':eyes: *[' + $json.signalCategory + ']* `' + $json.company + '` opened: *' + $json.title + '* (' + $json.location + ')' + ($json.salary ? ' — ' + $json.salary : '') + '\\n<' + $json.url + '|View Job Posting>' }}"
+      }
+    },
+    {
+      "id": "63282d5a-6e0f-45b6-ad1f-54e3ebe41fdd",
+      "name": "Log Role to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        60
+      ],
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Competitor_Hiring_Signals",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        }
+      }
+    },
+    {
+      "id": "2c591f61-54fc-4a89-a26e-66d8d117c0e2",
+      "name": "Upsert Role to Postgres",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1200,
+        220
+      ],
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO competitor_jobs (job_id, company, title, signal_category, location, salary, url, detected_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (job_id) DO NOTHING;",
+        "options": {
+          "queryReplacement": "={{ [$json.jobId, $json.company, $json.title, $json.signalCategory, $json.location, $json.salary, $json.url, $json.detectedAt] }}"
+        }
+      },
+      "continueOnFail": true
+    },
+    {
+      "id": "401fff13-bdc5-4f5b-ae28-86aa382e2530",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        660,
+        320
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "b3d50e58-6ef2-42b4-ade2-77e1eb19c8df",
+      "name": "Slack Error Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        320
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#automation-errors",
+          "mode": "name"
+        },
+        "text": "={{ ':warning: Competitor Hiring Tracker Error: ' + ($json.execution?.error?.message || 'Unknown error') }}"
+      }
+    }
+  ],
+  "connections": {
+    "Daily at 8:00 AM": {
+      "main": [
+        [
+          {
+            "node": "Set Competitor Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Set Competitor Watchlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Competitor Watchlist": {
+      "main": [
+        [
+          {
+            "node": "Scrape Competitor Career Pages (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Competitor Career Pages (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Diff New Roles & Tag Strategic Signals",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diff New Roles & Tag Strategic Signals": {
+      "main": [
+        [
+          {
+            "node": "Is High-Signal Role?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is High-Signal Role?": {
+      "main": [
+        [
+          {
+            "node": "Alert Slack Hiring Channel",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log Role to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Role to Postgres",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Slack Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": "public-data-desk-pack-v1"
+  },
+  "tags": [
+    {
+      "name": "Public Data Desk"
+    },
+    {
+      "name": "Hiring Signals"
+    },
+    {
+      "name": "Competitor Intel"
+    }
+  ]
+}
