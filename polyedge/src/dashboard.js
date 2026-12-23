@@ -121,6 +121,7 @@ footer{color:var(--mut);padding:24px 0 40px;font-size:12px}
 # MCP client config (Claude, Cursor, etc.)
 { "mcpServers": { "polyedge": { "url": "${baseUrl}/mcp" } } }</pre>
 </section>
+<p class="muted">Listed on Glama: <a href="https://glama.ai/mcp/connectors/com.onrender.polyedge-4m8z/poly-edge-live-mcp-public-data-desk" rel="noopener">PolyEdge Live MCP (Public Data Desk)</a>. Browse the tools, see the quality score, and test the server online with the MCP Inspector.</p>
 <footer>PolyEdge by Public Data Desk · Data: Polymarket public APIs · Not affiliated with Polymarket · Informational only, not financial advice · Contact: ${CONFIG.contactEmail}</footer>
 </main>
 <script>

@@ -1,5 +1,74 @@
 # Public Data Desk examples: SEC EDGAR, jobs, contacts, email verification, transcription
 
+## Hosted MCP servers for AI agents (no install)
+
+Two hosted **Streamable HTTP** MCP servers by **Public Data Desk**. Both answer `initialize` and offer a free tool with no key, so you can try them before paying. Paid tools cost $0.01–$0.05 per call via **x402** (Solana USDC) or a prepaid API key.
+
+| Server | What it does | Live site | MCP endpoint | Free tool |
+| --- | --- | --- | --- | --- |
+| **FilingPulse** | SEC EDGAR Form 4 insider trades, cluster-buy conviction scores, 8-K material events, SC 13D/13G activist stakes | https://filingpulse-api-0s4g.onrender.com | `https://filingpulse-api-0s4g.onrender.com/mcp` | `get_free_sample` |
+| **PolyEdge** | Live Polymarket arbitrage & mispricing baskets from real order books, 24h movers, volume spikes, per-market edge | https://polyedge-4m8z.onrender.com | `https://polyedge-4m8z.onrender.com/mcp` | `get_free_polymarket_snapshot` |
+
+**Cursor / VS Code / Claude Code (`mcp.json`), remote URL:**
+
+```json
+{
+  "mcpServers": {
+    "filingpulse": { "url": "https://filingpulse-api-0s4g.onrender.com/mcp" },
+    "polyedge": { "url": "https://polyedge-4m8z.onrender.com/mcp" }
+  }
+}
+```
+
+**Claude Desktop** (stdio-only clients via `mcp-remote`):
+
+```json
+{
+  "mcpServers": {
+    "filingpulse": { "command": "npx", "args": ["-y", "mcp-remote", "https://filingpulse-api-0s4g.onrender.com/mcp"] },
+    "polyedge": { "command": "npx", "args": ["-y", "mcp-remote", "https://polyedge-4m8z.onrender.com/mcp"] }
+  }
+}
+```
+
+**Claude Code CLI:**
+
+```bash
+claude mcp add --transport http filingpulse https://filingpulse-api-0s4g.onrender.com/mcp
+claude mcp add --transport http polyedge https://polyedge-4m8z.onrender.com/mcp
+```
+
+**Try the free tools from a terminal:**
+
+```bash
+curl -X POST https://filingpulse-api-0s4g.onrender.com/mcp -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_free_sample","arguments":{}}}'
+
+curl -X POST https://polyedge-4m8z.onrender.com/mcp -H "Content-Type: application/json" \
+  -H "Accept: application/json, text/event-stream" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_free_polymarket_snapshot","arguments":{}}}'
+```
+
+To use paid tools with a key, add `"headers": { "X-API-Key": "<your key>" }` to the server entry.
+
+- **FilingPulse pricing:** $0.01–$0.05 per call (x402), or monthly keys: Starter $29, Pro $79, Quant $199 ([pricing JSON](https://filingpulse-api-0s4g.onrender.com/v1/pricing)). Also: [$39 n8n Pro Pack](https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro). Docs: [filingpulse/](filingpulse/).
+- **PolyEdge pricing:** $0.01–$0.02 per call (x402), or PolyEdge Pro: $19 USDC / 30 days, $49 USDC / 90 days ([Get Pro](https://polyedge-4m8z.onrender.com/#pro)). Docs: [polyedge/](polyedge/).
+- Source for both servers is in this repo: [filingpulse/src/](filingpulse/src/) (HTTP + stdio MCP) and [polyedge/src/](polyedge/src/).
+
+### Glama listings
+
+Both servers are listed on Glama, where you can browse their tools, see the quality score and test them online with the MCP Inspector:
+
+- [FilingPulse Live MCP (Public Data Desk) on Glama](https://glama.ai/mcp/connectors/com.onrender.filingpulse-api-0s4g/filing-pulse-live-mcp-public-data-desk)
+- [PolyEdge Live MCP (Public Data Desk) on Glama](https://glama.ai/mcp/connectors/com.onrender.polyedge-4m8z/poly-edge-live-mcp-public-data-desk)
+
+Informational and research use only; nothing returned is financial or investment advice.
+
+---
+
+## Apify Actor examples
+
 Ready-to-run **Python, Node.js, n8n workflow and MCP config** examples for five Apify Actors built by **Public Data Desk**. Each folder has copy-paste code that runs an Actor through the Apify API and prints structured results, so you can plug public data into scripts, automations and AI agents in a few minutes.
 
 These examples call paid Actors from our own portfolio on Apify Store (pay per result). All Actors: [apify.com/alaska-offgrid](https://apify.com/alaska-offgrid).

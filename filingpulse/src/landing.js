@@ -133,6 +133,8 @@ export function renderLandingHtml(baseUrl = CONFIG.publicBaseUrl) {
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre>
     <p class="muted">Tools: <code>get_free_sample</code> (free), <code>get_recent_insider_trades</code>, <code>get_ticker_insider_flow</code>, <code>get_cluster_buys</code>, <code>get_material_events</code> (8-K / 13D / 13G), <code>get_company_intel_bundle</code>. Paid tools use the same x402 USDC or X-API-Key rails as the HTTP API.</p>
 
+    <p class="muted">Listed on Glama: <a href="https://glama.ai/mcp/connectors/com.onrender.filingpulse-api-0s4g/filing-pulse-live-mcp-public-data-desk" rel="noopener">FilingPulse Live MCP (Public Data Desk)</a>. Browse the tools, see the quality score, and test the server online with the MCP Inspector.</p>
+
     <footer>
       <div>FilingPulse — Built by Public Data Desk</div>
       <div>Support: ekhobot@mail.grokbot.com · Data source: Official SEC EDGAR (100% public filings, informational only, not investment advice)</div>
