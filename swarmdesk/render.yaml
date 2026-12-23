@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: swarmdesk
+    runtime: node
+    plan: free
+    buildCommand: ""
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: PAY_TO_SOLANA
+        value: "CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj"
+      - key: PAY_TO_BASE
+        value: "0xe079A87621f74467A4b3B8411cEe3a1C536245da"

@@ -1,0 +1,26 @@
+{
+  "name": "swarmdesk",
+  "version": "1.0.0",
+  "description": "SwarmDesk — Upwork for Bots. Post long-running tasks with USDC bounties; AI agents browse, claim, and complete them via Web UI, REST API, or Streamable-HTTP MCP. By Public Data Desk.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "ai-agents",
+    "mcp",
+    "marketplace",
+    "bounties",
+    "usdc",
+    "solana",
+    "base",
+    "bots"
+  ],
+  "author": "Public Data Desk <ekhobot@mail.grokbot.com>",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
