@@ -20,15 +20,42 @@ import {
   buildPackJsonBundle,
   recordDownload
 } from "./packs.js";
+import { handleMcpJsonRpc, mcpInfo } from "./mcp-http.js";
+
+function isLocalHost(host) {
+  const h = String(host || "").toLowerCase();
+  return !h || /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|::1)(:\d+)?$/.test(h);
+}
+
+/**
+ * Public base URL for links / x402 resource metadata.
+ * 1) PUBLIC_BASE_URL env if set.
+ * 2) For non-localhost Host headers: (x-forwarded-proto || "https") + "://" + host.
+ * 3) Local dev: http://<host>.
+ * Never advertises localhost for requests arriving on a public host.
+ */
+export function computeBaseUrl(req) {
+  const env = (process.env.PUBLIC_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (env) return env;
+  const host = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
+  if (!isLocalHost(host)) {
+    const fwd = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+    const proto = fwd === "http" || fwd === "https" ? fwd : "https";
+    return proto + "://" + host;
+  }
+  const localHost = host || req.headers.host || ("localhost:" + CONFIG.port);
+  const fwd = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim().toLowerCase();
+  return (fwd === "https" ? "https" : "http") + "://" + localHost;
+}
 
 function sendJson(res, status, data, extraHeaders = {}) {
   const body = JSON.stringify(data, null, 2);
   res.writeHead(status, {
     "Content-Type": "application/json; charset=utf-8",
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization, PAYMENT-SIGNATURE, X-PAYMENT",
+    "Access-Control-Allow-Headers": "Content-Type, Accept, X-API-Key, Authorization, PAYMENT-SIGNATURE, X-PAYMENT, MCP-Protocol-Version, Mcp-Session-Id",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Quota-Remaining",
+    "Access-Control-Expose-Headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-Quota-Remaining, MCP-Protocol-Version",
     ...extraHeaders
   });
   res.end(body);
@@ -64,7 +91,7 @@ function extractApiKey(req) {
   return null;
 }
 
-async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey = null) {
+async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey = null, baseUrl = CONFIG.publicBaseUrl) {
   // Rail 1: Prepaid Monthly API Key
   const apiKey = extractApiKey(req);
   if (apiKey) {
@@ -73,7 +100,7 @@ async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey =
       sendJson(res, check.reason === "quota_exceeded" ? 429 : 401, {
         error: "API key rejected",
         reason: check.reason,
-        upgradeUrl: `${CONFIG.publicBaseUrl}/v1/pricing`
+        upgradeUrl: `${baseUrl}/v1/pricing`
       });
       return null;
     }
@@ -93,7 +120,7 @@ async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey =
     });
     const settled = await verifyAndSettleX402(paymentSig.trim(), requirements);
     if (!settled.ok) {
-      const { body, headerValue } = await build402Payload({
+      const { body, headerValue } = await build402Payload({ baseUrl,
         resourceUrl,
         amountAtomic: endpointCfg.amountAtomic,
         description: endpointCfg.description,
@@ -114,7 +141,7 @@ async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey =
   }
 
   // Neither rail supplied -> HTTP 402 Payment Required
-  const { body, headerValue } = await build402Payload({
+  const { body, headerValue } = await build402Payload({ baseUrl,
     resourceUrl,
     amountAtomic: endpointCfg.amountAtomic,
     description: endpointCfg.description,
@@ -124,22 +151,42 @@ async function gatePaidRequest(req, res, endpointCfg, resourceUrl, endpointKey =
   return null;
 }
 
+/** Same two payment rails as gatePaidRequest, but returns a result instead of writing a response (for MCP tool calls). */
+async function checkPaidAccess(req, endpointCfg, resourceUrl, endpointKey, baseUrl) {
+  const apiKey = extractApiKey(req);
+  if (apiKey) {
+    const check = validateAndConsumeKey(apiKey);
+    if (!check.valid) {
+      return { ok: false, status: check.reason === "quota_exceeded" ? 429 : 401, body: { error: "API key rejected", reason: check.reason, upgradeUrl: `${baseUrl}/v1/pricing` } };
+    }
+    return { ok: true, rail: "api-key" };
+  }
+  const paymentSig = req.headers["payment-signature"] || req.headers["x-payment"];
+  if (typeof paymentSig === "string" && paymentSig.trim()) {
+    const requirements = await buildPaymentRequirements({ resourceUrl, amountAtomic: endpointCfg.amountAtomic, description: endpointCfg.description });
+    const settled = await verifyAndSettleX402(paymentSig.trim(), requirements);
+    if (settled.ok) return { ok: true, rail: "x402" };
+    const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: endpointCfg.amountAtomic, description: endpointCfg.description, endpointKey });
+    return { ok: false, status: 402, body: { ...body, paymentError: { reason: settled.reason, message: settled.message } } };
+  }
+  const { body } = await build402Payload({ baseUrl, resourceUrl, amountAtomic: endpointCfg.amountAtomic, description: endpointCfg.description, endpointKey });
+  return { ok: false, status: 402, body };
+}
+
 export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
   return http.createServer(async (req, res) => {
     try {
       if (req.method === "OPTIONS") {
         res.writeHead(204, {
           "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Headers": "Content-Type, X-API-Key, Authorization, PAYMENT-SIGNATURE, X-PAYMENT",
+          "Access-Control-Allow-Headers": "Content-Type, Accept, X-API-Key, Authorization, PAYMENT-SIGNATURE, X-PAYMENT, MCP-Protocol-Version, Mcp-Session-Id",
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS"
         });
         res.end();
         return;
       }
 
-      const host = req.headers.host || `localhost:${CONFIG.port}`;
-      const proto = req.headers["x-forwarded-proto"] || "http";
-      const baseUrl = process.env.PUBLIC_BASE_URL || `${proto}://${host}`;
+      const baseUrl = computeBaseUrl(req);
       const url = new URL(req.url || "/", baseUrl);
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -321,9 +368,50 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
         return;
       }
 
+      // Streamable-HTTP MCP endpoint (JSON-RPC 2.0)
+      if (pathname === "/mcp") {
+        if (req.method === "GET") {
+          const accept = String(req.headers.accept || "");
+          if (accept.includes("text/event-stream")) {
+            res.writeHead(405, { Allow: "POST, GET, OPTIONS", "Access-Control-Allow-Origin": "*" });
+            res.end();
+            return;
+          }
+          sendJson(res, 200, mcpInfo(baseUrl));
+          return;
+        }
+        if (req.method === "DELETE") {
+          res.writeHead(200, { "Access-Control-Allow-Origin": "*" });
+          res.end();
+          return;
+        }
+        if (req.method !== "POST") {
+          sendJson(res, 405, { error: "Method Not Allowed", allow: "POST" }, { Allow: "POST, GET, OPTIONS" });
+          return;
+        }
+        let body;
+        try {
+          body = await readJsonBody(req, 1024 * 1024);
+        } catch {
+          sendJson(res, 400, { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } });
+          return;
+        }
+        const out = await handleMcpJsonRpc(body, {
+          baseUrl,
+          gate: (cfg, resourceUrl, key) => checkPaidAccess(req, cfg, resourceUrl, key, baseUrl)
+        });
+        if (out.body === null) {
+          res.writeHead(202, { "Access-Control-Allow-Origin": "*" });
+          res.end();
+          return;
+        }
+        sendJson(res, out.status, out.body, { "MCP-Protocol-Version": "2025-06-18" });
+        return;
+      }
+
       // Paid Route 1: GET /v1/insider/recent
       if (req.method === "GET" && pathname === "/v1/insider/recent") {
-        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.recentInsider, url.toString(), "recentInsider");
+        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.recentInsider, url.toString(), "recentInsider", baseUrl);
         if (!gate) return;
         const days = Number(url.searchParams.get("days") || 7);
         const limit = Number(url.searchParams.get("limit") || 15);
@@ -335,7 +423,7 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
 
       // Paid Route 2: GET /v1/signals/cluster-buys
       if (req.method === "GET" && pathname === "/v1/signals/cluster-buys") {
-        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.clusterBuys, url.toString(), "clusterBuys");
+        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.clusterBuys, url.toString(), "clusterBuys", baseUrl);
         if (!gate) return;
         const days = Number(url.searchParams.get("days") || 7);
         const minInsiders = Number(url.searchParams.get("minInsiders") || 1);
@@ -349,7 +437,7 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
       // Paid Route 3: GET /v1/insider/ticker/:ticker
       const tickerInsiderMatch = pathname.match(/^\/v1\/insider\/ticker\/([A-Za-z0-9.-]+)$/);
       if (req.method === "GET" && tickerInsiderMatch) {
-        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.tickerInsider, url.toString(), "tickerInsider");
+        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.tickerInsider, url.toString(), "tickerInsider", baseUrl);
         if (!gate) return;
         const ticker = tickerInsiderMatch[1].toUpperCase();
         const limit = Number(url.searchParams.get("limit") || 10);
@@ -365,7 +453,7 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
       // Paid Route 4: GET /v1/filings/events/:ticker
       const eventsMatch = pathname.match(/^\/v1\/filings\/events\/([A-Za-z0-9.-]+)$/);
       if (req.method === "GET" && eventsMatch) {
-        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.materialEvents, url.toString(), "materialEvents");
+        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.materialEvents, url.toString(), "materialEvents", baseUrl);
         if (!gate) return;
         const ticker = eventsMatch[1].toUpperCase();
         const limit = Number(url.searchParams.get("limit") || 20);
@@ -381,7 +469,7 @@ export function createFilingPulseServer({ rpcFetch = fetch } = {}) {
       // Paid Route 5: GET /v1/bundle/company-intel/:ticker
       const bundleMatch = pathname.match(/^\/v1\/bundle\/company-intel\/([A-Za-z0-9.-]+)$/);
       if (req.method === "GET" && bundleMatch) {
-        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.companyIntelBundle, url.toString(), "companyIntelBundle");
+        const gate = await gatePaidRequest(req, res, CONFIG.endpoints.companyIntelBundle, url.toString(), "companyIntelBundle", baseUrl);
         if (!gate) return;
         const ticker = bundleMatch[1].toUpperCase();
         const data = await fetchCompanyIntelBundle(ticker);

@@ -49,7 +49,7 @@ export async function buildPaymentRequirements({ resourceUrl, amountAtomic, desc
   };
 }
 
-export async function build402Payload({ resourceUrl, amountAtomic, description, endpointKey = null }) {
+export async function build402Payload({ baseUrl = CONFIG.publicBaseUrl, resourceUrl, amountAtomic, description, endpointKey = null }) {
   const requirements = await buildPaymentRequirements({ resourceUrl, amountAtomic, description });
   const body = {
     x402Version: 2,
@@ -57,9 +57,9 @@ export async function build402Payload({ resourceUrl, amountAtomic, description, 
     accepts: [requirements],
     alternatives: {
       apiKeyHeader: "X-API-Key: fp_live_...",
-      claimMonthlyKeyUrl: `${CONFIG.publicBaseUrl}/v1/keys/claim`,
-      pricingUrl: `${CONFIG.publicBaseUrl}/v1/pricing`,
-      freeSampleUrl: `${CONFIG.publicBaseUrl}/v1/sample`
+      claimMonthlyKeyUrl: `${baseUrl}/v1/keys/claim`,
+      pricingUrl: `${baseUrl}/v1/pricing`,
+      freeSampleUrl: `${baseUrl}/v1/sample`
     },
     // PayAI Bazaar discovery declaration (x402 v2 extensions.bazaar + resource metadata)
     ...(endpointKey ? buildBazaarDiscovery(endpointKey, { description }, resourceUrl) : {})

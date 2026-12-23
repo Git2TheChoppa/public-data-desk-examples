@@ -108,18 +108,30 @@ export function renderLandingHtml(baseUrl = CONFIG.publicBaseUrl) {
   -d '{"txSig":"&lt;YOUR_SOLANA_TX_SIGNATURE&gt;","tier":"pro","email":"you@domain.com"}'</pre>
 
     <h2>Use in Claude Desktop / Cursor / AI Agents (MCP)</h2>
+    <p class="muted">FilingPulse exposes a live <strong>Streamable HTTP MCP</strong> server. Point any MCP client that supports remote servers at:</p>
+    <pre>${baseUrl}/mcp</pre>
+    <p class="muted">Claude Desktop / Cursor remote config (<code>mcp-remote</code> bridges stdio-only clients):</p>
     <pre>{
   "mcpServers": {
     "filingpulse": {
-      "command": "npx",
-      "args": ["-y", "filingpulse-mcp"],
-      "env": {
-        "FILINGPULSE_API_URL": "${baseUrl}",
-        "FILINGPULSE_API_KEY": "fp_live_your_key_here"
+      "url": "${baseUrl}/mcp",
+      "headers": {
+        "X-API-Key": "fp_live_your_key_here"
       }
     }
   }
 }</pre>
+    <pre>{
+  "mcpServers": {
+    "filingpulse": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "${baseUrl}/mcp"]
+    }
+  }
+}</pre>
+    <pre>curl -X POST ${baseUrl}/mcp -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre>
+    <p class="muted">Tools: <code>get_free_sample</code> (free), <code>get_recent_insider_trades</code>, <code>get_ticker_insider_flow</code>, <code>get_cluster_buys</code>, <code>get_material_events</code> (8-K / 13D / 13G), <code>get_company_intel_bundle</code>. Paid tools use the same x402 USDC or X-API-Key rails as the HTTP API.</p>
 
     <footer>
       <div>FilingPulse — Built by Public Data Desk</div>

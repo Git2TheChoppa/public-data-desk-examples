@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import fs from "node:fs";
 import path from "node:path";
 import { CONFIG } from "./config.js";
@@ -27,6 +28,7 @@ const EXCLUDED = new Set(["LISTING-COPY.md"]);
 const DOWNLOAD_TTL_MS = 7 * 24 * 3600 * 1000;
 
 export function getPackDir() {
+  if (process.env.N8N_PRO_PACK_DIR === "-") return null; // force env-delivered pack (testing / hosts without packs on disk)
   const candidates = [
     process.env.N8N_PRO_PACK_DIR,
     new URL("../packs/n8n-pro", import.meta.url).pathname,
@@ -108,15 +110,80 @@ export function buildZip(files, rootName = "public-data-desk-n8n-pro-pack") {
   return Buffer.concat([...locals, cd, end]);
 }
 
+// ---- Minimal ZIP reader (store + deflate) for env-delivered packs ----
+export function readZipEntries(buf) {
+  const files = [];
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("invalid zip: no EOCD");
+  const count = buf.readUInt16LE(eocd + 10);
+  let p = buf.readUInt32LE(eocd + 16);
+  for (let n = 0; n < count; n++) {
+    if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error("invalid zip: bad central dir");
+    const method = buf.readUInt16LE(p + 10);
+    const csize = buf.readUInt32LE(p + 20);
+    const nameLen = buf.readUInt16LE(p + 28);
+    const extraLen = buf.readUInt16LE(p + 30);
+    const commentLen = buf.readUInt16LE(p + 32);
+    const lho = buf.readUInt32LE(p + 42);
+    const name = buf.subarray(p + 46, p + 46 + nameLen).toString("utf8");
+    p += 46 + nameLen + extraLen + commentLen;
+    if (name.endsWith("/")) continue;
+    const lNameLen = buf.readUInt16LE(lho + 26);
+    const lExtraLen = buf.readUInt16LE(lho + 28);
+    const start = lho + 30 + lNameLen + lExtraLen;
+    const comp = buf.subarray(start, start + csize);
+    let data;
+    if (method === 0) data = Buffer.from(comp);
+    else if (method === 8) data = zlib.inflateRawSync(comp);
+    else throw new Error(`unsupported zip method ${method}`);
+    files.push({ name, data });
+  }
+  return files;
+}
+
+/** Fallback: pack zip delivered via N8N_PRO_PACK_B64 env var (base64-encoded .zip), for hosts where packs/ is not on disk. */
+export function getEnvPackZip() {
+  const raw = process.env.N8N_PRO_PACK_B64;
+  if (!raw || !raw.trim()) return null;
+  try {
+    const buf = Buffer.from(raw.replace(/\s+/g, ""), "base64");
+    if (buf.length < 4 || buf.readUInt32LE(0) !== 0x04034b50) return null;
+    return buf;
+  } catch {
+    return null;
+  }
+}
+
+export function isPackAvailable() {
+  return Boolean(getPackDir() || getEnvPackZip());
+}
+
 export function buildPackZip() {
   const dir = getPackDir();
-  if (!dir) return null;
-  return buildZip(listPackFiles(dir));
+  if (dir) return buildZip(listPackFiles(dir));
+  return getEnvPackZip();
 }
 
 export function buildPackJsonBundle() {
   const dir = getPackDir();
-  if (!dir) return null;
+  if (!dir) {
+    const zip = getEnvPackZip();
+    if (!zip) return null;
+    try {
+      const files = {};
+      for (const f of readZipEntries(zip)) {
+        const rel = f.name.replace(/^[^/]+\//, "");
+        if (!rel || EXCLUDED.has(rel)) continue;
+        files[rel] = f.data.toString("utf8");
+      }
+      return { pack: N8N_PRO_PACK.id, name: N8N_PRO_PACK.name, fileCount: Object.keys(files).length, files };
+    } catch {
+      return null;
+    }
+  }
   const files = {};
   for (const f of listPackFiles(dir)) files[f.name] = f.data.toString("utf8");
   return { pack: N8N_PRO_PACK.id, name: N8N_PRO_PACK.name, fileCount: Object.keys(files).length, files };
@@ -183,8 +250,10 @@ export function verifyDownloadToken(token) {
   }
   if (data.p !== N8N_PRO_PACK.id) return { ok: false, reason: "wrong_pack" };
   if (Date.now() > Number(data.e)) return { ok: false, reason: "token_expired" };
+  // Render free instances have an ephemeral disk: the claim record may vanish on restart/redeploy,
+  // but the HMAC signature + expiry still prove this token was issued after a verified payment.
   const claim = readPacksStore().claims[data.o];
-  if (!claim) return { ok: false, reason: "unknown_order" };
+  if (!claim && !process.env.FILINGPULSE_DOWNLOAD_SECRET) return { ok: false, reason: "unknown_order" };
   return { ok: true, orderId: data.o };
 }
 
@@ -294,7 +363,7 @@ export function packDetails(baseUrl) {
     ],
     claimEndpoint: `${baseUrl}/v1/packs/n8n-pro/claim`,
     contents: N8N_PRO_PACK.contents,
-    packAvailable: Boolean(getPackDir())
+    packAvailable: isPackAvailable()
   };
 }
 
