@@ -85,6 +85,14 @@ export function createApp({ dataDir } = {}) {
 
       const url = new URL(req.url || "/", "http://localhost");
       const pathname = url.pathname.replace(/\/+$/, "") || "/";
+
+      // Glama ownership verification
+      if ((req.method === "GET" || req.method === "HEAD") && pathname === "/.well-known/glama.json") {
+        const glamaBody = '{"$schema":"https://glama.ai/mcp/schemas/connector.json","claim":"glama_claim_Y7PVV41Xbtg_GJt9CafKCVvak73kjilN"}';
+        res.writeHead(200, { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(glamaBody) });
+        res.end(req.method === "HEAD" ? undefined : glamaBody);
+        return;
+      }
       const baseUrl = getBaseUrl(req);
 
       if (req.method === "GET" && pathname === "/") {
