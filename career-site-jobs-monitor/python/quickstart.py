@@ -18,9 +18,9 @@ run_input = {
     "keywords": [
         "engineer"
     ],
-    "remoteOnly": false,
+    "remoteOnly": False,
     "maxItemsPerCompany": 15,
-    "includeDescription": false
+    "includeDescription": False
 }
 
 run = client.actor("alaska-offgrid/career-site-jobs-monitor").call(run_input=run_input)

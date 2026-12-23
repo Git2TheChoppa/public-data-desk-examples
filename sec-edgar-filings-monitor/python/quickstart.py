@@ -20,8 +20,8 @@ run_input = {
         "10-Q"
     ],
     "maxFilingsPerCompany": 10,
-    "parseForm4Transactions": true,
-    "includeKeyFinancials": true
+    "parseForm4Transactions": True,
+    "includeKeyFinancials": True
 }
 
 run = client.actor("alaska-offgrid/sec-edgar-filings-monitor").call(run_input=run_input)

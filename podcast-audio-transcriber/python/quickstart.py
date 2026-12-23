@@ -15,8 +15,8 @@ run_input = {
     "maxEpisodesPerFeed": 1,
     "quality": "fast",
     "language": "en",
-    "includeSegments": true,
-    "includeSrt": true
+    "includeSegments": True,
+    "includeSrt": True
 }
 
 run = client.actor("alaska-offgrid/podcast-audio-transcriber").call(run_input=run_input)

@@ -15,7 +15,7 @@ run_input = {
         "allbirds.com"
     ],
     "maxPagesPerSite": 5,
-    "checkMx": true
+    "checkMx": True
 }
 
 run = client.actor("alaska-offgrid/website-contact-finder").call(run_input=run_input)

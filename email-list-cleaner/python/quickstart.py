@@ -15,9 +15,9 @@ run_input = {
         "john.smith@gmail.com",
         "test@mailinator.com"
     ],
-    "checkMx": true,
-    "removeDuplicates": true,
-    "onlyDeliverable": false
+    "checkMx": True,
+    "removeDuplicates": True,
+    "onlyDeliverable": False
 }
 
 run = client.actor("alaska-offgrid/email-list-cleaner").call(run_input=run_input)
