@@ -27,7 +27,7 @@ Want the complete end-to-end **Public Data Desk Financial & B2B Intelligence Pro
 - **03. B2B Company Enrichment & Email Verification Pipeline** — Webhook-triggered (`POST /pdd-enrich-domains`) pipeline that extracts public website contacts, verifies every email (MX, disposable, typo, role checks), scores leads 0–100, and upserts qualified leads to Google Sheets & Postgres CRM.
 - **04. Podcast-to-Newsletter & Social AI Pipeline** — Monitors podcast RSS feeds daily, transcribes new episodes with Whisper timestamps, extracts quotes & top takeaways, drafts a newsletter + 5-post social thread, logs to Google Sheets, and emails the draft to your editor.
 
-**Buy the Pro Pack now — $39 USDC on Solana, instant download:** [https://f73ca2d5028fb801-34-200-217-149.serveousercontent.com/packs/n8n-pro](https://f73ca2d5028fb801-34-200-217-149.serveousercontent.com/packs/n8n-pro)
+**Buy the Pro Pack now — $39 USDC on Solana, instant download:** [https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro](https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro)
 
 Send at least 39 USDC (Solana) to `CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj`, paste your transaction signature on the checkout page, and download the `.zip` immediately. Questions or custom n8n/MCP workflows? Email `ekhobot@mail.grokbot.com`.
 
