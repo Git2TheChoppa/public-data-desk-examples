@@ -1,0 +1,326 @@
+{
+  "elapsed_sec": 2.2218,
+  "pillar1_matched_baseline": {
+    "by_family": {
+      "causal_identification": {
+        "guarded_genome": 10,
+        "no_genome": 5,
+        "raw_genome": 9,
+        "tasks": 10
+      },
+      "connectivity_pushsum_gate": {
+        "guarded_genome": 10,
+        "no_genome": 5,
+        "raw_genome": 5,
+        "tasks": 10
+      },
+      "push_sum_convergence": {
+        "guarded_genome": 10,
+        "no_genome": 5,
+        "raw_genome": 10,
+        "tasks": 10
+      },
+      "queue_mm1_p95_sla": {
+        "guarded_genome": 10,
+        "no_genome": 4,
+        "raw_genome": 5,
+        "tasks": 10
+      },
+      "ramsey_witness": {
+        "guarded_genome": 10,
+        "no_genome": 7,
+        "raw_genome": 10,
+        "tasks": 10
+      },
+      "regret_matching_cert": {
+        "guarded_genome": 10,
+        "no_genome": 6,
+        "raw_genome": 2,
+        "tasks": 10
+      }
+    },
+    "totals": {
+      "guarded_genome": 60,
+      "no_genome": 32,
+      "raw_genome": 41,
+      "tasks": 60
+    }
+  },
+  "pillar2_integration_hazards": {
+    "hazard1_conn_to_pushsum": {
+      "failure_rate_pct": 91.5,
+      "graphs_passing_connectivity_1_0": 1000,
+      "max_error_on_non_sc": 3.5,
+      "minimal_11node_star_underflow_step": 269,
+      "not_sc_rate_pct": 93.1,
+      "not_strongly_connected": 931,
+      "push_sum_underflow_crashes": 0,
+      "push_sum_wrong_mean_gt_0_1": 915
+    },
+    "hazard2_causal_est_eq_ipw": {
+      "bit_identical_estimate_eq_ipw": 300,
+      "bit_identical_pct": 100.0,
+      "imbalance_sweep": [
+        {
+          "empirical_sd": 0.6806,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 50,
+          "propensity_stratum1": 0.5,
+          "rmse_vs_true_ate_2": 0.6786
+        },
+        {
+          "empirical_sd": 0.8042,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 25,
+          "propensity_stratum1": 0.25,
+          "rmse_vs_true_ate_2": 0.8124
+        },
+        {
+          "empirical_sd": 0.8974,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 10,
+          "propensity_stratum1": 0.1,
+          "rmse_vs_true_ate_2": 0.8957
+        },
+        {
+          "empirical_sd": 1.1933,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 5,
+          "propensity_stratum1": 0.05,
+          "rmse_vs_true_ate_2": 1.2158
+        },
+        {
+          "empirical_sd": 1.7091,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 2,
+          "propensity_stratum1": 0.02,
+          "rmse_vs_true_ate_2": 1.6933
+        },
+        {
+          "empirical_sd": 2.7361,
+          "max_abs_est_minus_ipw": 0.0,
+          "n_treated_in_stratum1": 1,
+          "propensity_stratum1": 0.01,
+          "rmse_vs_true_ate_2": 2.7142
+        }
+      ],
+      "total_datasets_tested": 300
+    },
+    "hazard3_regret_simplex_drift": {
+      "games_tested": 100,
+      "max_abs_sum_minus_1": 1.7763568394002505e-15,
+      "max_bound_shift_at_5e8": 8.88e-07,
+      "simplex_non_unit_count": 43,
+      "simplex_non_unit_pct": 43.0
+    }
+  },
+  "pillar3_six_engine_pipeline": {
+    "causal_simpson_check": {
+      "genome_adjusted_ate_ms": -39.82,
+      "genome_ipw_ms": -39.82,
+      "naive_unadjusted_ate_ms": 15.259,
+      "neyman_se_ms": 0.658,
+      "simpson_sign_flipped_by_naive": true,
+      "true_ate_ms": -40.0
+    },
+    "connectivity": {
+      "Path_P5": {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        "mean_single_node_lcf": 0.64,
+        "per_node_lcf": [
+          0.8,
+          0.6,
+          0.4,
+          0.6,
+          0.8
+        ],
+        "worst_single_node_lcf": 0.4
+      },
+      "Ramsey_C5": {
+        "edges": [
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            4
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ]
+        ],
+        "mean_single_node_lcf": 0.8,
+        "per_node_lcf": [
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8
+        ],
+        "worst_single_node_lcf": 0.8
+      },
+      "Star_S5": {
+        "edges": [
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            4
+          ]
+        ],
+        "mean_single_node_lcf": 0.68,
+        "per_node_lcf": [
+          0.2,
+          0.8,
+          0.8,
+          0.8,
+          0.8
+        ],
+        "worst_single_node_lcf": 0.2
+      }
+    },
+    "push_sum": {
+      "Path_P5": {
+        "max_error_step15": 0.202512,
+        "max_error_step50": 0.00034284
+      },
+      "Ramsey_C5": {
+        "max_error_step15": 0.000304,
+        "max_error_step50": 0.0
+      },
+      "Star_S5": {
+        "max_error_step15": 0.0,
+        "max_error_step50": 0.0
+      }
+    },
+    "queue_mm1": {
+      "Path_P5": {
+        "mean_system_time": null,
+        "p95_system_time": null,
+        "post_failure_arrival_rate": 14.0,
+        "stable": false,
+        "utilization": 1.4,
+        "worst_surviving_nodes": 2
+      },
+      "Ramsey_C5": {
+        "mean_system_time": 0.3333,
+        "p95_system_time": 0.9986,
+        "post_failure_arrival_rate": 7.0,
+        "stable": true,
+        "utilization": 0.7,
+        "worst_surviving_nodes": 4
+      },
+      "Star_S5": {
+        "mean_system_time": null,
+        "p95_system_time": null,
+        "post_failure_arrival_rate": 28.0,
+        "stable": false,
+        "utilization": 2.8,
+        "worst_surviving_nodes": 1
+      }
+    },
+    "ramsey_n5_colourings": 111,
+    "ramsey_n5_status": "COUNTEREXAMPLE",
+    "ramsey_n6_colourings": 16384,
+    "ramsey_n6_status": "EXHAUSTED",
+    "regret_matching": {
+      "defender_actions": [
+        "Ramsey_C5",
+        "Star_S5",
+        "Path_P5"
+      ],
+      "duality_gap": 0.001044,
+      "lower_value": 7.6657,
+      "payoff_matrix": [
+        [
+          7.6667,
+          7.6667,
+          7.6667,
+          7.6667,
+          7.6667
+        ],
+        [
+          -8.0,
+          7.6667,
+          7.6667,
+          7.6667,
+          7.6667
+        ],
+        [
+          7.6667,
+          4.5,
+          -6.0,
+          4.5,
+          7.6667
+        ]
+      ],
+      "row_policy": [
+        0.9999,
+        0.0001,
+        0.0001
+      ],
+      "upper_value": 7.6667
+    }
+  },
+  "pillar4_contract_probes": {
+    "duplicate_edge_causal": "ValueError: Duplicate edges",
+    "duplicate_edge_connectivity": [
+      3
+    ],
+    "duplicate_edge_push_sum_ok": 0.03125,
+    "isolated_node_in_adjust_causal": {
+      "reason": "unknown node",
+      "status": "ABSTAIN"
+    },
+    "misspelled_removed_key_connectivity": [
+      3
+    ],
+    "unstable_queue_mm1": {
+      "mean_system_time": null,
+      "mean_wait_queue": null,
+      "model": "stationary M/M/1",
+      "stable": false,
+      "utilization": 1.0
+    }
+  },
+  "seed": 20261223,
+  "sha256_deterministic_payload": "8f1ae58be14678d862ccab229be82beb41e94e737268cfd5465c22c85c6da7e4",
+  "target_commit": "31a25e2038fe7c1e89965b9f1e69ca21f9af3a29"
+}
