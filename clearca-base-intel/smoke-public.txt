@@ -1,0 +1,17 @@
+GET / -> 200
+GET /health -> 200
+GET /.well-known/x402 -> 200
+GET /openapi.json -> 200
+GET /v1/token-check?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 -> 402
+  x402Version: 2 resource: https://mpeg-discount-album-wash.trycloudflare.com/v1/token-check
+  extensions: ['bazaar']
+   {'scheme': 'exact', 'network': 'eip155:8453', 'amount': '20000', 'asset': '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'payTo': '0xe079A87621f74467A4b3B8411cEe3a1C536245da'} MATCH
+GET /v1/wallet-profile?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 -> 402
+  x402Version: 2 resource: https://mpeg-discount-album-wash.trycloudflare.com/v1/wallet-profile
+  extensions: ['bazaar']
+   {'scheme': 'exact', 'network': 'eip155:8453', 'amount': '10000', 'asset': '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'payTo': '0xe079A87621f74467A4b3B8411cEe3a1C536245da'} MATCH
+GET /v1/gas-and-pools -> 402
+  x402Version: 2 resource: https://mpeg-discount-album-wash.trycloudflare.com/v1/gas-and-pools
+  extensions: ['bazaar']
+   {'scheme': 'exact', 'network': 'eip155:8453', 'amount': '10000', 'asset': '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', 'payTo': '0xe079A87621f74467A4b3B8411cEe3a1C536245da'} MATCH
+GET /v1/token-check?address=notanaddress -> 402

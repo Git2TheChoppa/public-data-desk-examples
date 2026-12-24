@@ -1,0 +1,5 @@
+x402[fastapi,evm,extensions]==2.32.0
+fastapi
+uvicorn[standard]
+httpx
+jsonschema
