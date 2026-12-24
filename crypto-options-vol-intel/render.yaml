@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: crypto-options-vol-intel
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.5"
+      - key: X402_PAY_TO
+        value: "0xe079A87621f74467A4b3B8411cEe3a1C536245da"
+      - key: X402_FACILITATOR_URL
+        value: "https://facilitator.payai.network"
