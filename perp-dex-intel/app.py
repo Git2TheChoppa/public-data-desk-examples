@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from hypeeco import hyperliquid_ecosystem_brief, hyperliquid_tvl_protocols, hyperliquid_yields_stablecoins
+from zoraeco import zora_ecosystem_brief, zora_tvl_protocols, zora_yields_stablecoins
 from perp import hl_dydx_funding_arb, perp_dex_brief, perp_dex_leaders
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -939,6 +940,342 @@ HL_PRODUCTS: dict[str, dict[str, Any]] = {
 
 ALL_PRODUCTS = {**PRODUCTS, **HL_PRODUCTS}
 
+# --- Milestone #66: Zora Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24 (full payloads; compact JSON is under 4KB each, well under
+# PayAI's 5KB output.example limit).
+# DefiLlama chain key is "Zora" on /v2/chains, protocols chainTvls and stablecoins chainCirculating. DefiLlama yields
+# /pools currently lists no Zora chain, so Zora yields are reported as valid empty data with an explicit data_note.
+_ZORA_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_ZORA_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T15:29:54+00:00',
+ 'chain': 'Zora',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'zora_chain': {'zora_tvl_usd': 35500.95,
+                'global_tvl_rank': 208,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60818784998.98,
+                'share_of_all_defi_tvl_pct': 0.0,
+                'chains_ranked_above': [{'chain': 'Lens', 'tvl_usd': 37009.46},
+                                        {'chain': 'Eclipse', 'tvl_usd': 36152.74}],
+                'chains_ranked_below': [{'chain': 'EnergyWeb', 'tvl_usd': 34122.68},
+                                        {'chain': 'Chromia', 'tvl_usd': 32319.85}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33359252456.96},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4172084243.39},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4105541565.05},
+                                {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3991719666.29},
+                                {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3709353144.44}],
+                'chains_with_positive_tvl': 276,
+                'rank_note': None,
+                'chain_key_note': 'DefiLlama chain key "Zora" verified live on /v2/chains, protocols chainTvls, and '
+                                  'stablecoins chainCirculating; DefiLlama yields /pools currently lists no Zora '
+                                  'chain.'},
+ 'zora_defi': {'zora_defi_protocols_count': 7,
+               'zora_protocols_listed_by_defillama': 9,
+               'data_note': None,
+               'sum_zora_defi_protocol_tvl_usd': 35501.44,
+               'top_protocols': [{'rank': 1,
+                                  'protocol': 'Uniswap V2',
+                                  'slug': 'uniswap-v2',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#uniswap',
+                                  'zora_tvl_usd': 18523.47,
+                                  'share_of_zora_defi_pct': 52.18,
+                                  'tvl_change_1d_pct': 2.83,
+                                  'tvl_change_7d_pct': 8.43,
+                                  'overlaps_underlying': False},
+                                 {'rank': 2,
+                                  'protocol': 'Mint Club V2',
+                                  'slug': 'mint-club-v2',
+                                  'category': 'Launchpad',
+                                  'parent_protocol': 'parent#mint-club',
+                                  'zora_tvl_usd': 11842.26,
+                                  'share_of_zora_defi_pct': 33.36,
+                                  'tvl_change_1d_pct': 2.8,
+                                  'tvl_change_7d_pct': -1.47,
+                                  'overlaps_underlying': False},
+                                 {'rank': 3,
+                                  'protocol': 'FeeFree',
+                                  'slug': 'feefree',
+                                  'category': 'Dexs',
+                                  'parent_protocol': None,
+                                  'zora_tvl_usd': 4701.4,
+                                  'share_of_zora_defi_pct': 13.24,
+                                  'tvl_change_1d_pct': 1.45,
+                                  'tvl_change_7d_pct': 5.56,
+                                  'overlaps_underlying': False},
+                                 {'rank': 4,
+                                  'protocol': 'Uniswap V4',
+                                  'slug': 'uniswap-v4',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#uniswap',
+                                  'zora_tvl_usd': 380.71,
+                                  'share_of_zora_defi_pct': 1.07,
+                                  'tvl_change_1d_pct': 3.42,
+                                  'tvl_change_7d_pct': 5.3,
+                                  'overlaps_underlying': False},
+                                 {'rank': 5,
+                                  'protocol': 'Archly V2',
+                                  'slug': 'archly-v2',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#archly-finance',
+                                  'zora_tvl_usd': 31.05,
+                                  'share_of_zora_defi_pct': 0.09,
+                                  'tvl_change_1d_pct': 1.0,
+                                  'tvl_change_7d_pct': 2.71,
+                                  'overlaps_underlying': False},
+                                 {'rank': 6,
+                                  'protocol': 'Hyperlane',
+                                  'slug': 'hyperlane',
+                                  'category': 'Cross Chain Bridge',
+                                  'parent_protocol': None,
+                                  'zora_tvl_usd': 22.06,
+                                  'share_of_zora_defi_pct': 0.06,
+                                  'tvl_change_1d_pct': 2.1,
+                                  'tvl_change_7d_pct': 2.56,
+                                  'overlaps_underlying': False},
+                                 {'rank': 7,
+                                  'protocol': 'GlueHook',
+                                  'slug': 'gluehook',
+                                  'category': 'Liquidity Automation',
+                                  'parent_protocol': None,
+                                  'zora_tvl_usd': 0.5,
+                                  'share_of_zora_defi_pct': 0.0,
+                                  'tvl_change_1d_pct': 2.87,
+                                  'tvl_change_7d_pct': 9.83,
+                                  'overlaps_underlying': False}],
+               'concentration': {'hhi': 4011.6,
+                                 'hhi_label': 'highly_concentrated',
+                                 'top3_share_pct': 98.78,
+                                 'leader': 'Uniswap V2',
+                                 'leader_share_pct': 52.18,
+                                 'basis': 'share of summed Zora TVL across DeFi protocols (excludes CEX/Bridge '
+                                          'categories)'},
+               'tvl_weighted_change_1d_pct': 2.64,
+               'tvl_weighted_change_7d_pct': 4.71,
+               'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                              'momentum proxy.',
+               'category_breakdown': [{'category': 'Dexs', 'zora_tvl_usd': 23636.63, 'share_pct': 66.58},
+                                      {'category': 'Launchpad', 'zora_tvl_usd': 11842.26, 'share_pct': 33.36},
+                                      {'category': 'Cross Chain Bridge', 'zora_tvl_usd': 22.06, 'share_pct': 0.06},
+                                      {'category': 'Liquidity Automation', 'zora_tvl_usd': 0.5, 'share_pct': 0.0}],
+               'non_defi_context': []},
+ 'summary': 'Zora chain TVL is $35.5k, rank #208 of 426 chains (0.0% of all-chain DeFi TVL). Top Zora DeFi protocols: '
+            'Uniswap V2 $18.5k, Mint Club V2 $11.8k, FeeFree $4.7k. Top-3 share 98.78%, HHI 4011.6 '
+            '(highly_concentrated); TVL-weighted protocol change +2.64% 1d / +4.71% 7d.'}
+_ZORA_YS_EXAMPLE: dict = {'as_of': '2026-12-24T15:29:54+00:00',
+ 'chain': 'Zora',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'zora_stablecoins': {'total_zora_stablecoin_supply_usd': 0.0,
+                      'total_change_1d_pct': 0.0,
+                      'total_change_7d_pct': 0.0,
+                      'total_change_30d_pct': 0.0,
+                      'net_flow_1d_usd': 0.0,
+                      'net_flow_7d_usd': 0.0,
+                      'net_flow_30d_usd': 0.0,
+                      'usd_pegged_supply_usd': 0.0,
+                      'stablecoins_tracked': 1,
+                      'usde_dominance_pct': 0.0,
+                      'usdc_dominance_pct': 0.0,
+                      'usdt_dominance_pct': 100.0,
+                      'dai_dominance_pct': 0.0,
+                      'frax_dominance_pct': 0.0,
+                      'usdg_dominance_pct': 0.0,
+                      'pyusd_dominance_pct': 0.0,
+                      'usdsc_dominance_pct': 0.0,
+                      'dominance_note': 'Shares of total Zora stablecoin supply (USD value, incl. any non-USD pegs). '
+                                        'USDC includes USDC.e (bridged) if listed separately; USDT includes USDT0 if '
+                                        'listed separately.',
+                      'zora_stablecoins_listed_by_defillama': 1,
+                      'featured': {'USDT': {'symbol': 'USDT',
+                                            'name': 'Tether',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.99897,
+                                            'supply_usd': 0.0,
+                                            'share_pct': 100.0,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': 0.0}},
+                      'unpriced_stablecoins': [],
+                      'no_price_stablecoins': [],
+                      'depegged_stablecoins': [],
+                      'priced_stablecoin_supply_usd': 0.0,
+                      'data_quality_note': 'DefiLlama reports Zora circulating supply at peg value. Assets with '
+                                           'price_usd null (if any) and deeply depegged assets (price < $0.90) are '
+                                           'still counted at peg value in total_zora_stablecoin_supply_usd; '
+                                           'priced_stablecoin_supply_usd excludes assets with no price.',
+                      'top_stablecoins': [{'symbol': 'USDT',
+                                           'name': 'Tether',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.99897,
+                                           'supply_usd': 0.0,
+                                           'share_pct': 100.0,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0}],
+                      'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'zora_yields': {'min_pool_tvl_usd': 1000000.0,
+                 'zora_pools_total': 0,
+                 'zora_pools_above_min_tvl': 0,
+                 'zora_pools_below_min_tvl': 0,
+                 'data_note': "DefiLlama yields currently lists no Zora pools ('Zora' is not present in /pools, which "
+                              'covers 101 chains), so pool rankings and the TVL-weighted stablecoin APY are empty.',
+                 'below_min_tvl_note': None,
+                 'largest_zora_pools_any_tvl': [],
+                 'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= $1M; '
+                                 'largest_zora_pools_any_tvl lists the biggest Zora pools regardless of size.',
+                 'top_pools_by_tvl': [],
+                 'top_stablecoin_pools_by_apy': [],
+                 'tvl_weighted_stablecoin_apy_pct': None,
+                 'best_stablecoin_pool': None,
+                 'projects': []},
+ 'summary': 'Zora stablecoin supply $0 (+0.00% 1d, +0.00% 7d, +0.00% 30d; 7d net flow $0); USDC dominance 0.0%, USDT '
+            'dominance 100.0%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDT $0. DefiLlama yields currently '
+            "lists no Zora pools ('Zora' is not present in /pools, which covers 101 chains), so pool rankings and the "
+            'TVL-weighted stablecoin APY are empty.'}
+_ZORA_BR_EXAMPLE: dict = {'as_of': '2026-12-24T15:29:54+00:00',
+ 'chain': 'Zora',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 0.0,
+                   'stablecoin_change_1d_pct': 0.0,
+                   'stablecoin_change_7d_pct': 0.0,
+                   'stablecoin_change_30d_pct': 0.0,
+                   'net_flow_7d_usd': 0.0,
+                   'protocol_tvl_weighted_change_7d_pct': 4.71,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'zora_chain': {'zora_tvl_usd': 35500.95,
+                'global_tvl_rank': 208,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60818784998.98,
+                'share_of_all_defi_tvl_pct': 0.0,
+                'chains_ranked_above': [{'chain': 'Lens', 'tvl_usd': 37009.46},
+                                        {'chain': 'Eclipse', 'tvl_usd': 36152.74}],
+                'chains_ranked_below': [{'chain': 'EnergyWeb', 'tvl_usd': 34122.68},
+                                        {'chain': 'Chromia', 'tvl_usd': 32319.85}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33359252456.96},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4172084243.39},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4105541565.05},
+                                {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3991719666.29},
+                                {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3709353144.44}],
+                'chains_with_positive_tvl': 276,
+                'rank_note': None,
+                'chain_key_note': 'DefiLlama chain key "Zora" verified live on /v2/chains, protocols chainTvls, and '
+                                  'stablecoins chainCirculating; DefiLlama yields /pools currently lists no Zora '
+                                  'chain.'},
+ 'top_protocols': {'leader': 'Uniswap V2',
+                   'leader_share_pct': 52.18,
+                   'top3_share_pct': 98.78,
+                   'hhi': 4011.6,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Uniswap V2',
+                             'category': 'Dexs',
+                             'zora_tvl_usd': 18523.47,
+                             'share_of_zora_defi_pct': 52.18,
+                             'tvl_change_1d_pct': 2.83,
+                             'tvl_change_7d_pct': 8.43},
+                            {'protocol': 'Mint Club V2',
+                             'category': 'Launchpad',
+                             'zora_tvl_usd': 11842.26,
+                             'share_of_zora_defi_pct': 33.36,
+                             'tvl_change_1d_pct': 2.8,
+                             'tvl_change_7d_pct': -1.47},
+                            {'protocol': 'FeeFree',
+                             'category': 'Dexs',
+                             'zora_tvl_usd': 4701.4,
+                             'share_of_zora_defi_pct': 13.24,
+                             'tvl_change_1d_pct': 1.45,
+                             'tvl_change_7d_pct': 5.56},
+                            {'protocol': 'Uniswap V4',
+                             'category': 'Dexs',
+                             'zora_tvl_usd': 380.71,
+                             'share_of_zora_defi_pct': 1.07,
+                             'tvl_change_1d_pct': 3.42,
+                             'tvl_change_7d_pct': 5.3},
+                            {'protocol': 'Archly V2',
+                             'category': 'Dexs',
+                             'zora_tvl_usd': 31.05,
+                             'share_of_zora_defi_pct': 0.09,
+                             'tvl_change_1d_pct': 1.0,
+                             'tvl_change_7d_pct': 2.71}]},
+ 'stablecoins': {'total_zora_stablecoin_supply_usd': 0.0,
+                 'total_change_1d_pct': 0.0,
+                 'total_change_7d_pct': 0.0,
+                 'total_change_30d_pct': 0.0,
+                 'net_flow_7d_usd': 0.0,
+                 'usdsc_dominance_pct': 0.0,
+                 'usdc_dominance_pct': 0.0,
+                 'usdt_dominance_pct': 100.0,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDT': 0.0},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_zora_pools_any_tvl': []},
+ 'agent_brief': 'Zora holds $35.5k TVL, #208 among 426 chains (0.0% of all DeFi TVL). Zora stablecoin supply is $0 '
+                '(+0.00% 1d, +0.00% 7d), signalling neutral; USDC dominance 0.0%, USDT dominance 100.0%. Uniswap V2 '
+                'leads Zora DeFi with 52.18% share (top-3 98.78%, HHI 4011.6, highly_concentrated). DefiLlama yields '
+                "currently lists no Zora pools ('Zora' is not present in /pools, which covers 101 chains), so pool "
+                'rankings and the TVL-weighted stablecoin APY are empty. Informational only; not financial advice.'}
+
+ZORA_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/zora-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Zora ecosystem size and structure: live Zora chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Zora DeFi protocols by Zora TVL (Uniswap V2, "
+            "Mint Club V2, FeeFree, Uniswap V4, Archly V2, Hyperlane and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report "
+            "upstream status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZORA_NO_PARAMS,
+        "output_example": _ZORA_TVL_EXAMPLE,
+        "tags": ["zora", "zora-network", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/zora-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Zora stablecoin flows and yields: live Zora stablecoin supply breakdown (USDT and "
+            "any other DefiLlama-tracked stablecoins) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and "
+            "USDC/USDT dominance; Zora DeFi yield pools (TVL >= $1M plus largest_zora_pools_any_tvl) by TVL and top "
+            "stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for "
+            "unpriced or depegged stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZORA_NO_PARAMS,
+        "output_example": _ZORA_YS_EXAMPLE,
+        "tags": ["zora", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/zora-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Zora ecosystem call: structured agent brief combining the Zora capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and Zora yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZORA_NO_PARAMS,
+        "output_example": _ZORA_BR_EXAMPLE,
+        "tags": ["zora", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**ALL_PRODUCTS, **ZORA_PRODUCTS}
+
 
 
 def public_base(request: Request | None = None) -> str:
@@ -1037,6 +1374,28 @@ async def v1_hyperliquid_ecosystem_brief() -> JSONResponse:
     return await _run_hl(hyperliquid_ecosystem_brief())
 
 
+async def _run_zora(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/zora-tvl-protocols")
+async def v1_zora_tvl_protocols() -> JSONResponse:
+    return await _run_zora(zora_tvl_protocols())
+
+
+@app.get("/v1/zora-yields-stablecoins")
+async def v1_zora_yields_stablecoins() -> JSONResponse:
+    return await _run_zora(zora_yields_stablecoins())
+
+
+@app.get("/v1/zora-ecosystem-brief")
+async def v1_zora_ecosystem_brief() -> JSONResponse:
+    return await _run_zora(zora_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1049,6 +1408,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "hyperliquid_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in HL_PRODUCTS.items()},
+        "zora_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in ZORA_PRODUCTS.items()},
     }
 
 
@@ -1112,6 +1472,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/hl-dydx-funding-arb": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/perp-dex-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Hyperliquid Ecosystem Intel]" for path, p in HL_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Zora Ecosystem Intel]" for path, p in ZORA_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
