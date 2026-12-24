@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import crypto_spot_breadth, macro_regime_snapshot, treasury_yield_curve
 from troneco import tron_ecosystem_brief, tron_tvl_protocols, tron_yields_stablecoins
+from injectiveeco import injective_ecosystem_brief, injective_tvl_protocols, injective_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -634,7 +635,345 @@ TRON_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **TRON_PRODUCTS}
+# --- Milestone #55: Injective Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_INJECTIVE_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_INJECTIVE_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:07:50+00:00',
+ 'chain': 'Injective',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'injective_chain': {'injective_tvl_usd': 12534353.81,
+                     'global_tvl_rank': 60,
+                     'chains_ranked': 426,
+                     'all_chains_tvl_usd': 60568321749.44,
+                     'share_of_all_defi_tvl_pct': 0.021,
+                     'chains_ranked_above': [{'chain': 'Etherlink', 'tvl_usd': 12857607.64},
+                                             {'chain': 'Strato Chain', 'tvl_usd': 12815376.22}],
+                     'chains_ranked_below': [{'chain': 'Celo', 'tvl_usd': 11089871.31},
+                                             {'chain': 'Immutable zkEVM', 'tvl_usd': 10709154.67}],
+                     'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                     {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                     {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18},
+                                     {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3993674152.48},
+                                     {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3675794692.24}],
+                     'chains_with_positive_tvl': 273,
+                     'rank_note': None},
+ 'injective_defi': {'injective_defi_protocols_count': 24,
+                    'injective_protocols_listed_by_defillama': 38,
+                    'data_note': None,
+                    'sum_injective_defi_protocol_tvl_usd': 16834974.28,
+                    'top_protocols': [{'rank': 1,
+                                       'protocol': 'Hydro LST',
+                                       'slug': 'hydro-lst',
+                                       'category': 'Liquid Staking',
+                                       'parent_protocol': 'parent#hydro-protocol',
+                                       'injective_tvl_usd': 5889540.35,
+                                       'share_of_injective_defi_pct': 34.98,
+                                       'tvl_change_1d_pct': 7.01,
+                                       'tvl_change_7d_pct': 8.69,
+                                       'overlaps_underlying': False},
+                                      {'rank': 2,
+                                       'protocol': 'Hydro Lending',
+                                       'slug': 'hydro-lending',
+                                       'category': 'Lending',
+                                       'parent_protocol': 'parent#hydro-protocol',
+                                       'injective_tvl_usd': 3198020.12,
+                                       'share_of_injective_defi_pct': 19.0,
+                                       'tvl_change_1d_pct': 7.61,
+                                       'tvl_change_7d_pct': 7.46,
+                                       'overlaps_underlying': False},
+                                      {'rank': 3,
+                                       'protocol': 'Injective Perps',
+                                       'slug': 'injective-perps',
+                                       'category': 'Derivatives',
+                                       'parent_protocol': 'parent#injective-orderbook',
+                                       'injective_tvl_usd': 3063797.05,
+                                       'share_of_injective_defi_pct': 18.2,
+                                       'tvl_change_1d_pct': 3.53,
+                                       'tvl_change_7d_pct': 4.58,
+                                       'overlaps_underlying': False},
+                                      {'rank': 4,
+                                       'protocol': 'Neptune Finance',
+                                       'slug': 'neptune-finance',
+                                       'category': 'Lending',
+                                       'parent_protocol': None,
+                                       'injective_tvl_usd': 1995180.69,
+                                       'share_of_injective_defi_pct': 11.85,
+                                       'tvl_change_1d_pct': 5.8,
+                                       'tvl_change_7d_pct': 5.88,
+                                       'overlaps_underlying': False},
+                                      {'rank': 5,
+                                       'protocol': 'TruStake',
+                                       'slug': 'trustake',
+                                       'category': 'Liquid Staking',
+                                       'parent_protocol': 'parent#trufin-protocol',
+                                       'injective_tvl_usd': 796902.85,
+                                       'share_of_injective_defi_pct': 4.73,
+                                       'tvl_change_1d_pct': -43.26,
+                                       'tvl_change_7d_pct': -43.07,
+                                       'overlaps_underlying': False}],
+                    'concentration': {'hhi': 2096.9,
+                                      'hhi_label': 'moderate',
+                                      'top3_share_pct': 72.18,
+                                      'leader': 'Hydro LST',
+                                      'leader_share_pct': 34.98,
+                                      'basis': 'share of summed Injective TVL across DeFi protocols (excludes '
+                                               'CEX/Bridge categories)'},
+                    'tvl_weighted_change_1d_pct': 3.59,
+                    'tvl_weighted_change_7d_pct': 4.47,
+                    'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                   'momentum proxy.',
+                    'category_breakdown': [{'category': 'Liquid Staking',
+                                            'injective_tvl_usd': 6841651.17,
+                                            'share_pct': 40.64},
+                                           {'category': 'Lending', 'injective_tvl_usd': 5245804.0, 'share_pct': 31.16},
+                                           {'category': 'Derivatives',
+                                            'injective_tvl_usd': 3063812.75,
+                                            'share_pct': 18.2},
+                                           {'category': 'Dexs', 'injective_tvl_usd': 788402.86, 'share_pct': 4.68},
+                                           {'category': 'Yield', 'injective_tvl_usd': 414680.4, 'share_pct': 2.46}],
+                    'non_defi_context': [{'protocol': 'KuCoin', 'category': 'CEX', 'injective_tvl_usd': 3833602.79},
+                                         {'protocol': 'Gate', 'category': 'CEX', 'injective_tvl_usd': 2817845.61},
+                                         {'protocol': 'Bitstamp', 'category': 'CEX', 'injective_tvl_usd': 965037.58}]},
+ 'summary': 'Injective chain TVL is $12.5M, rank #60 of 426 chains (0.021% of all-chain DeFi TVL). Top Injective DeFi '
+            'protocols: Hydro LST $5.9M, Hydro Lending $3.2M, Injective Perps $3.1M. Top-3 share 72.18%, HHI 2096.9 '
+            '(moderate); TVL-weighted protocol change +3.59% 1d / +4.47% 7d.',
+ 'example_note': 'Discovery example trimmed: top 5 protocols, top 5 categories. Live responses include full lists.'}
+
+_INJECTIVE_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:07:51+00:00',
+ 'chain': 'Injective',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'injective_stablecoins': {'total_injective_stablecoin_supply_usd': 71206525.91,
+                           'total_change_1d_pct': 0.31,
+                           'total_change_7d_pct': 3.18,
+                           'total_change_30d_pct': -11.0,
+                           'net_flow_1d_usd': 216553.59,
+                           'net_flow_7d_usd': 2192410.08,
+                           'net_flow_30d_usd': -8796857.27,
+                           'usd_pegged_supply_usd': 71206525.91,
+                           'stablecoins_tracked': 3,
+                           'usde_dominance_pct': 0.0,
+                           'usdc_dominance_pct': 94.9,
+                           'usdt_dominance_pct': 5.1,
+                           'dai_dominance_pct': 0.0,
+                           'ausd_dominance_pct': 0.0,
+                           'bnusd_dominance_pct': 0.0,
+                           'dominance_note': 'Shares of total Injective stablecoin supply (USD value, incl. any '
+                                             'non-USD pegs). USDC includes USDC.e (bridged) if listed separately; USDT '
+                                             'includes USDT0 if listed separately.',
+                           'injective_stablecoins_listed_by_defillama': 3,
+                           'featured': {'USDT': {'symbol': 'USDT',
+                                                 'name': 'Tether',
+                                                 'peg_type': 'peggedUSD',
+                                                 'price_usd': 0.99898,
+                                                 'supply_usd': 3631548.09,
+                                                 'share_pct': 5.1,
+                                                 'change_1d_pct': 0.0,
+                                                 'change_7d_pct': -0.78,
+                                                 'change_30d_pct': -6.06},
+                                        'USDC': {'symbol': 'USDC',
+                                                 'name': 'USD Coin',
+                                                 'peg_type': 'peggedUSD',
+                                                 'price_usd': 0.9997691759999998,
+                                                 'supply_usd': 67574874.78,
+                                                 'share_pct': 94.9,
+                                                 'change_1d_pct': 0.32,
+                                                 'change_7d_pct': 3.4,
+                                                 'change_30d_pct': -11.25},
+                                        'BNUSD': {'symbol': 'BNUSD',
+                                                  'name': 'Balanced Dollars',
+                                                  'peg_type': 'peggedUSD',
+                                                  'price_usd': None,
+                                                  'supply_usd': 103.04,
+                                                  'share_pct': 0.0,
+                                                  'change_1d_pct': 0.0,
+                                                  'change_7d_pct': 0.0,
+                                                  'change_30d_pct': 0.0}},
+                           'unpriced_stablecoins': [],
+                           'top_stablecoins': [{'symbol': 'USDC',
+                                                'name': 'USD Coin',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.9997691759999998,
+                                                'supply_usd': 67574874.78,
+                                                'share_pct': 94.9,
+                                                'change_1d_pct': 0.32,
+                                                'change_7d_pct': 3.4,
+                                                'change_30d_pct': -11.25},
+                                               {'symbol': 'USDT',
+                                                'name': 'Tether',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.99898,
+                                                'supply_usd': 3631548.09,
+                                                'share_pct': 5.1,
+                                                'change_1d_pct': 0.0,
+                                                'change_7d_pct': -0.78,
+                                                'change_30d_pct': -6.06},
+                                               {'symbol': 'BNUSD',
+                                                'name': 'Balanced Dollars',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': None,
+                                                'supply_usd': 103.04,
+                                                'share_pct': 0.0,
+                                                'change_1d_pct': 0.0,
+                                                'change_7d_pct': 0.0,
+                                                'change_30d_pct': 0.0}],
+                           'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'injective_yields': {'min_pool_tvl_usd': 1000000.0,
+                      'injective_pools_total': 0,
+                      'injective_pools_above_min_tvl': 0,
+                      'injective_pools_below_min_tvl': 0,
+                      'data_note': "DefiLlama yields currently lists no Injective pools (chain 'Injective' is absent "
+                                   'from /pools, which covers 102 chains), so pool rankings and the TVL-weighted '
+                                   'stablecoin APY are empty.',
+                      'below_min_tvl_note': None,
+                      'largest_injective_pools_any_tvl': [],
+                      'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                      '$1M; largest_injective_pools_any_tvl lists the biggest Injective pools '
+                                      'regardless of size.',
+                      'top_pools_by_tvl': [],
+                      'top_stablecoin_pools_by_apy': [],
+                      'tvl_weighted_stablecoin_apy_pct': None,
+                      'best_stablecoin_pool': None,
+                      'projects': []},
+ 'summary': 'Injective stablecoin supply $71.2M (+0.31% 1d, +3.18% 7d, -11.00% 30d; 7d net flow $2.2M); USDC dominance '
+            '94.9%, USDT dominance 5.1%, AUSD dominance 0.0%, BNUSD dominance 0.0%. Featured: USDT $3.6M, USDC $67.6M, '
+            "BNUSD $103.04. DefiLlama yields currently lists no Injective pools (chain 'Injective' is absent from "
+            '/pools, which covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are empty.',
+ 'example_note': 'Discovery example trimmed: featured stables limited to top entries. Live responses include full '
+                 'lists.'}
+
+_INJECTIVE_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:07:51+00:00',
+ 'chain': 'Injective',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 71206525.91,
+                   'stablecoin_change_1d_pct': 0.31,
+                   'stablecoin_change_7d_pct': 3.18,
+                   'stablecoin_change_30d_pct': -11.0,
+                   'net_flow_7d_usd': 2192410.08,
+                   'protocol_tvl_weighted_change_7d_pct': 4.47,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'injective_chain': {'injective_tvl_usd': 12534353.81,
+                     'global_tvl_rank': 60,
+                     'chains_ranked': 426,
+                     'all_chains_tvl_usd': 60568321749.44,
+                     'share_of_all_defi_tvl_pct': 0.021,
+                     'chains_ranked_above': [{'chain': 'Etherlink', 'tvl_usd': 12857607.64},
+                                             {'chain': 'Strato Chain', 'tvl_usd': 12815376.22}],
+                     'chains_ranked_below': [{'chain': 'Celo', 'tvl_usd': 11089871.31},
+                                             {'chain': 'Immutable zkEVM', 'tvl_usd': 10709154.67}],
+                     'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                     {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                     {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18},
+                                     {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3993674152.48},
+                                     {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3675794692.24}],
+                     'chains_with_positive_tvl': 273,
+                     'rank_note': None},
+ 'top_protocols': {'leader': 'Hydro LST',
+                   'leader_share_pct': 34.98,
+                   'top3_share_pct': 72.18,
+                   'hhi': 2096.9,
+                   'hhi_label': 'moderate',
+                   'top5': [{'protocol': 'Hydro LST',
+                             'category': 'Liquid Staking',
+                             'injective_tvl_usd': 5889540.35,
+                             'share_of_injective_defi_pct': 34.98,
+                             'tvl_change_1d_pct': 7.01,
+                             'tvl_change_7d_pct': 8.69},
+                            {'protocol': 'Hydro Lending',
+                             'category': 'Lending',
+                             'injective_tvl_usd': 3198020.12,
+                             'share_of_injective_defi_pct': 19.0,
+                             'tvl_change_1d_pct': 7.61,
+                             'tvl_change_7d_pct': 7.46},
+                            {'protocol': 'Injective Perps',
+                             'category': 'Derivatives',
+                             'injective_tvl_usd': 3063797.05,
+                             'share_of_injective_defi_pct': 18.2,
+                             'tvl_change_1d_pct': 3.53,
+                             'tvl_change_7d_pct': 4.58}]},
+ 'stablecoins': {'total_injective_stablecoin_supply_usd': 71206525.91,
+                 'total_change_1d_pct': 0.31,
+                 'total_change_7d_pct': 3.18,
+                 'total_change_30d_pct': -11.0,
+                 'net_flow_7d_usd': 2192410.08,
+                 'usdc_dominance_pct': 94.9,
+                 'usdt_dominance_pct': 5.1,
+                 'ausd_dominance_pct': 0.0,
+                 'bnusd_dominance_pct': 0.0,
+                 'featured': {'USDT': 3631548.09, 'USDC': 67574874.78, 'BNUSD': 103.04},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_injective_pools_any_tvl': []},
+ 'agent_brief': 'Injective holds $12.5M TVL, #60 among 426 chains (0.021% of all DeFi TVL). Injective stablecoin '
+                'supply is $71.2M (+0.31% 1d, +3.18% 7d), signalling inflows; USDC dominance 94.9%, USDT dominance '
+                '5.1%, AUSD dominance 0.0%, BNUSD dominance 0.0%. Hydro LST leads Injective DeFi with 34.98% share '
+                '(top-3 72.18%, HHI 2096.9, moderate). DefiLlama yields currently lists no Injective pools (chain '
+                "'Injective' is absent from /pools, which covers 102 chains), so pool rankings and the TVL-weighted "
+                'stablecoin APY are empty. Informational only; not financial advice.',
+ 'example_note': 'Discovery example trimmed: top 3 protocols per list. Live responses include full lists.'}
+
+INJECTIVE_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/injective-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Injective ecosystem size and structure: live Injective chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Injective DeFi protocols by Injective TVL (Hydro LST, "
+            "Hydro Lending, Injective Perps, Neptune Finance, TruStake, Black Panther, Dojoswap AMM and others) with "
+            "category, 1d/7d growth and share; protocol concentration (HHI + top-3 share) and category breakdown. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _INJECTIVE_NO_PARAMS,
+        "output_example": _INJECTIVE_TVL_EXAMPLE,
+        "tags": ["injective", "inj", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/injective-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Injective stablecoin flows and yields: live Injective stablecoin supply breakdown (USDC, "
+            "USDT, BNUSD, AUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Injective DeFi yield pools (TVL >= $1M plus the largest Injective pools of any size) by TVL and top "
+            "stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups (DefiLlama yields currently "
+            "lists no Injective pools, reported with a data_note). No query parameters required"
+        ),
+        "input": {},
+        "schema": _INJECTIVE_NO_PARAMS,
+        "output_example": _INJECTIVE_YS_EXAMPLE,
+        "tags": ["injective", "inj", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/injective-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need an Injective ecosystem call: structured agent brief combining the Injective capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Injective yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _INJECTIVE_NO_PARAMS,
+        "output_example": _INJECTIVE_BR_EXAMPLE,
+        "tags": ["injective", "inj", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **TRON_PRODUCTS, **INJECTIVE_PRODUCTS}
 
 
 
@@ -736,6 +1075,28 @@ async def v1_tron_ecosystem_brief() -> JSONResponse:
     return await _run_tron(tron_ecosystem_brief())
 
 
+async def _run_injective(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/injective-tvl-protocols")
+async def v1_injective_tvl_protocols() -> JSONResponse:
+    return await _run_injective(injective_tvl_protocols())
+
+
+@app.get("/v1/injective-yields-stablecoins")
+async def v1_injective_yields_stablecoins() -> JSONResponse:
+    return await _run_injective(injective_yields_stablecoins())
+
+
+@app.get("/v1/injective-ecosystem-brief")
+async def v1_injective_ecosystem_brief() -> JSONResponse:
+    return await _run_injective(injective_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -748,6 +1109,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "tron_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in TRON_PRODUCTS.items()},
+        "injective_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in INJECTIVE_PRODUCTS.items()},
     }
 
 
@@ -810,6 +1172,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/crypto-spot-breadth": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/macro-regime-snapshot": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Tron Ecosystem Intel]" for path, p in TRON_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Injective Ecosystem Intel]" for path, p in INJECTIVE_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
