@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from sentiment import market_regime_brief, sector_rotation, sentiment_dominance
+from aptoseco import aptos_ecosystem_brief, aptos_tvl_protocols, aptos_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -490,6 +491,503 @@ PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 
+
+
+# --- Milestone #34: Aptos Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped) so each Bazaar extension stays under PayAI's
+# discovery size limit; the live paid responses are unchanged and return full lists.
+_APTOS_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_APTOS_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T08:36:08+00:00',
+ 'chain': 'Aptos',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'aptos_chain': {'aptos_tvl_usd': 26677673.6,
+                 'global_tvl_rank': 43,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60082828898.76,
+                 'share_of_all_defi_tvl_pct': 0.044,
+                 'chains_ranked_above': [{'chain': 'TON', 'tvl_usd': 30261368.64},
+                                         {'chain': 'Vaulta', 'tvl_usd': 27879316.02}],
+                 'chains_ranked_below': [{'chain': 'XRPL', 'tvl_usd': 25381281.29},
+                                         {'chain': 'THORChain', 'tvl_usd': 24787703.35}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 32870574607.46},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4074078112.05},
+                                 {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985936793.88},
+                                 {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3642316313.66}]},
+ 'aptos_defi': {'aptos_defi_protocols_count': 55,
+                'sum_aptos_defi_protocol_tvl_usd': 35952377.64,
+                'top_protocols': [{'rank': 1,
+                                   'protocol': 'Decibel',
+                                   'slug': 'decibel',
+                                   'category': 'Derivatives',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 19319228.17,
+                                   'share_of_aptos_defi_pct': 53.74,
+                                   'tvl_change_1d_pct': -0.02,
+                                   'tvl_change_7d_pct': 0.04,
+                                   'overlaps_underlying': False},
+                                  {'rank': 2,
+                                   'protocol': 'KAIO',
+                                   'slug': 'kaio',
+                                   'category': 'RWA',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 5260326.77,
+                                   'share_of_aptos_defi_pct': 14.63,
+                                   'tvl_change_1d_pct': 0.0,
+                                   'tvl_change_7d_pct': 0.0,
+                                   'overlaps_underlying': False},
+                                  {'rank': 3,
+                                   'protocol': 'Echelon Market',
+                                   'slug': 'echelon-market',
+                                   'category': 'Lending',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 2953080.38,
+                                   'share_of_aptos_defi_pct': 8.21,
+                                   'tvl_change_1d_pct': 0.17,
+                                   'tvl_change_7d_pct': -3.31,
+                                   'overlaps_underlying': False},
+                                  {'rank': 4,
+                                   'protocol': 'Amnis Finance',
+                                   'slug': 'amnis-finance',
+                                   'category': 'Liquid Staking',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 1641696.67,
+                                   'share_of_aptos_defi_pct': 4.57,
+                                   'tvl_change_1d_pct': 1.56,
+                                   'tvl_change_7d_pct': 4.65,
+                                   'overlaps_underlying': False},
+                                  {'rank': 5,
+                                   'protocol': 'Propbase',
+                                   'slug': 'propbase',
+                                   'category': 'RWA',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 1373357.41,
+                                   'share_of_aptos_defi_pct': 3.82,
+                                   'tvl_change_1d_pct': -0.08,
+                                   'tvl_change_7d_pct': 0.11,
+                                   'overlaps_underlying': False},
+                                  {'rank': 6,
+                                   'protocol': 'PancakeSwap AMM',
+                                   'slug': 'pancakeswap-amm',
+                                   'category': 'Dexs',
+                                   'parent_protocol': 'parent#pancakeswap',
+                                   'aptos_tvl_usd': 779913.28,
+                                   'share_of_aptos_defi_pct': 2.17,
+                                   'tvl_change_1d_pct': 1.12,
+                                   'tvl_change_7d_pct': 2.32,
+                                   'overlaps_underlying': False},
+                                  {'rank': 7,
+                                   'protocol': 'Hyperion',
+                                   'slug': 'hyperion',
+                                   'category': 'Dexs',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 656905.25,
+                                   'share_of_aptos_defi_pct': 1.83,
+                                   'tvl_change_1d_pct': 0.72,
+                                   'tvl_change_7d_pct': 1.87,
+                                   'overlaps_underlying': False},
+                                  {'rank': 8,
+                                   'protocol': 'LiquidSwap',
+                                   'slug': 'liquidswap',
+                                   'category': 'Dexs',
+                                   'parent_protocol': None,
+                                   'aptos_tvl_usd': 562339.74,
+                                   'share_of_aptos_defi_pct': 1.56,
+                                   'tvl_change_1d_pct': 0.17,
+                                   'tvl_change_7d_pct': 1.05,
+                                   'overlaps_underlying': False}],
+                'concentration': {'hhi': 3222.0,
+                                  'hhi_label': 'highly_concentrated',
+                                  'top3_share_pct': 76.58,
+                                  'leader': 'Decibel',
+                                  'leader_share_pct': 53.74,
+                                  'basis': 'share of summed Aptos TVL across DeFi protocols (excludes '
+                                           'CEX/Bridge categories)'},
+                'tvl_weighted_change_1d_pct': -0.06,
+                'tvl_weighted_change_7d_pct': -1.22,
+                'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used '
+                               'as a momentum proxy.',
+                'category_breakdown': [{'category': 'Derivatives',
+                                        'aptos_tvl_usd': 19329637.18,
+                                        'share_pct': 53.76},
+                                       {'category': 'RWA', 'aptos_tvl_usd': 6691453.84, 'share_pct': 18.61},
+                                       {'category': 'Lending', 'aptos_tvl_usd': 3570535.6, 'share_pct': 9.93},
+                                       {'category': 'Dexs', 'aptos_tvl_usd': 3342657.12, 'share_pct': 9.3},
+                                       {'category': 'Liquid Staking',
+                                        'aptos_tvl_usd': 2041936.05,
+                                        'share_pct': 5.68},
+                                       {'category': 'CDP', 'aptos_tvl_usd': 389337.21, 'share_pct': 1.08}],
+                'non_defi_context': [{'protocol': 'Binance CEX',
+                                      'category': 'CEX',
+                                      'aptos_tvl_usd': 347698327.04},
+                                     {'protocol': 'Bybit', 'category': 'CEX', 'aptos_tvl_usd': 53296088.4},
+                                     {'protocol': 'OKX', 'category': 'CEX', 'aptos_tvl_usd': 23995962.17}]},
+ 'summary': 'Aptos chain TVL is $26.7M, rank #43 of 426 chains (0.044% of all-chain DeFi TVL). Top Aptos '
+            'DeFi protocols: Decibel $19.3M, KAIO $5.3M, Echelon Market $3.0M. Top-3 share 76.58%, HHI '
+            '3222.0 (highly_concentrated); TVL-weighted protocol change -0.06% 1d / -1.22% 7d.'}
+
+_APTOS_YS_EXAMPLE: dict = {'as_of': '2026-12-24T08:36:09+00:00',
+ 'chain': 'Aptos',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'aptos_stablecoins': {'total_aptos_stablecoin_supply_usd': 671684612.9,
+                       'total_change_1d_pct': -0.69,
+                       'total_change_7d_pct': 4.99,
+                       'total_change_30d_pct': -29.83,
+                       'net_flow_1d_usd': -4689909.56,
+                       'net_flow_7d_usd': 31949403.71,
+                       'net_flow_30d_usd': -285601338.06,
+                       'usd_pegged_supply_usd': 671684612.9,
+                       'stablecoins_tracked': 6,
+                       'usdc_dominance_pct': 26.43,
+                       'usdt_dominance_pct': 68.4,
+                       'dominance_note': 'USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                         'USDT0 if listed separately.',
+                       'featured': {'USDT': {'symbol': 'USDT',
+                                             'name': 'Tether',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.99884,
+                                             'supply_usd': 459416663.25,
+                                             'share_pct': 68.4,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': -1.08},
+                                    'USDC': {'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.99981383675,
+                                             'supply_usd': 177497236.2,
+                                             'share_pct': 26.43,
+                                             'change_1d_pct': -2.55,
+                                             'change_7d_pct': 22.14,
+                                             'change_30d_pct': -60.38},
+                                    'USD1': {'symbol': 'USD1',
+                                             'name': 'World Liberty Financial USD',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9986,
+                                             'supply_usd': 17532385.08,
+                                             'share_pct': 2.61,
+                                             'change_1d_pct': -0.25,
+                                             'change_7d_pct': -1.25,
+                                             'change_30d_pct': -8.21},
+                                    'FRXUSD': {'symbol': 'FRXUSD',
+                                               'name': 'Frax USD',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.9997414315143625,
+                                               'supply_usd': 0.02,
+                                               'share_pct': 0.0,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': 0.0},
+                                    'USDCBL': {'symbol': 'USDCBL',
+                                               'name': 'Decibel Dollar',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': None,
+                                               'supply_usd': 17234481.02,
+                                               'share_pct': 2.57,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': -33.22},
+                                    'MOD': {'symbol': 'MOD',
+                                            'name': 'Move Dollar',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9965687424324414,
+                                            'supply_usd': 3847.33,
+                                            'share_pct': 0.0,
+                                            'change_1d_pct': -43.0,
+                                            'change_7d_pct': -43.0,
+                                            'change_30d_pct': -67.8}},
+                       'top_stablecoins': [{'symbol': 'USDT',
+                                            'name': 'Tether',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.99884,
+                                            'supply_usd': 459416663.25,
+                                            'share_pct': 68.4,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': -1.08},
+                                           {'symbol': 'USDC',
+                                            'name': 'USD Coin',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.99981383675,
+                                            'supply_usd': 177497236.2,
+                                            'share_pct': 26.43,
+                                            'change_1d_pct': -2.55,
+                                            'change_7d_pct': 22.14,
+                                            'change_30d_pct': -60.38},
+                                           {'symbol': 'USD1',
+                                            'name': 'World Liberty Financial USD',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9986,
+                                            'supply_usd': 17532385.08,
+                                            'share_pct': 2.61,
+                                            'change_1d_pct': -0.25,
+                                            'change_7d_pct': -1.25,
+                                            'change_30d_pct': -8.21},
+                                           {'symbol': 'USDCBL',
+                                            'name': 'Decibel Dollar',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': None,
+                                            'supply_usd': 17234481.02,
+                                            'share_pct': 2.57,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': -33.22}],
+                       'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'aptos_yields': {'min_pool_tvl_usd': 1000000.0,
+                  'aptos_pools_total': 47,
+                  'aptos_pools_above_min_tvl': 4,
+                  'top_pools_by_tvl': [{'project': 'blackrock-buidl',
+                                        'symbol': 'BUIDL',
+                                        'pool_meta': None,
+                                        'pool_id': 'bd0f5a2a-5d74-40bd-a7db-bf1538b314a2',
+                                        'tvl_usd': 48708809.0,
+                                        'apy_pct': 4.093,
+                                        'apy_base_pct': 4.093,
+                                        'apy_reward_pct': None,
+                                        'apy_mean_30d_pct': 3.973,
+                                        'stablecoin': False,
+                                        'il_risk': 'no'},
+                                       {'project': 'amnis-finance',
+                                        'symbol': 'APT',
+                                        'pool_meta': None,
+                                        'pool_id': '490006e3-284b-4107-9bb9-99906b7880b2',
+                                        'tvl_usd': 1515145.0,
+                                        'apy_pct': 2.371,
+                                        'apy_base_pct': 2.371,
+                                        'apy_reward_pct': None,
+                                        'apy_mean_30d_pct': 2.361,
+                                        'stablecoin': False,
+                                        'il_risk': 'no'},
+                                       {'project': 'echelon-market',
+                                        'symbol': 'APT',
+                                        'pool_meta': None,
+                                        'pool_id': 'cf6fa110-1204-486e-9cfe-6e83bace42b0',
+                                        'tvl_usd': 1339047.0,
+                                        'apy_pct': 0.085,
+                                        'apy_base_pct': 0.085,
+                                        'apy_reward_pct': 0.0,
+                                        'apy_mean_30d_pct': 0.099,
+                                        'stablecoin': False,
+                                        'il_risk': 'no'}],
+                  'top_stablecoin_pools_by_apy': [{'project': 'echelon-market',
+                                                   'symbol': 'USDC',
+                                                   'pool_meta': None,
+                                                   'pool_id': '5a97dc57-ea99-4d8b-aac9-b1b8b80c6b60',
+                                                   'tvl_usd': 1068603.0,
+                                                   'apy_pct': 3.294,
+                                                   'apy_base_pct': 2.27,
+                                                   'apy_reward_pct': 1.024,
+                                                   'apy_mean_30d_pct': 3.531,
+                                                   'stablecoin': True,
+                                                   'il_risk': 'no'}],
+                  'tvl_weighted_stablecoin_apy_pct': 3.294,
+                  'best_stablecoin_pool': {'project': 'echelon-market',
+                                           'symbol': 'USDC',
+                                           'pool_meta': None,
+                                           'pool_id': '5a97dc57-ea99-4d8b-aac9-b1b8b80c6b60',
+                                           'tvl_usd': 1068603.0,
+                                           'apy_pct': 3.294,
+                                           'apy_base_pct': 2.27,
+                                           'apy_reward_pct': 1.024,
+                                           'apy_mean_30d_pct': 3.531,
+                                           'stablecoin': True,
+                                           'il_risk': 'no'},
+                  'projects': [{'project': 'blackrock-buidl',
+                                'pools_above_min_tvl': 1,
+                                'tvl_usd': 48708809.0,
+                                'best_stable_apy_pct': None},
+                               {'project': 'echelon-market',
+                                'pools_above_min_tvl': 2,
+                                'tvl_usd': 2407650.0,
+                                'best_stable_apy_pct': 3.294}]},
+ 'summary': 'Aptos stablecoin supply $671.7M (-0.69% 1d, +4.99% 7d, -29.83% 30d; 7d net flow $31.9M); USDC '
+            'dominance 26.43%, USDT dominance 68.4%. Featured: USDT $459.4M, USDC $177.5M, USD1 $17.5M, '
+            'FRXUSD $0.02, USDCBL $17.2M, MOD $3.8k. 4 Aptos pools with TVL >= $1M; TVL-weighted stablecoin '
+            'APY 3.294%; best stablecoin pool echelon-market USDC at 3.294% APY ($1.1M).'}
+
+_APTOS_BR_EXAMPLE: dict = {'as_of': '2026-12-24T08:36:09+00:00',
+ 'chain': 'Aptos',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 671684612.9,
+                   'stablecoin_change_1d_pct': -0.69,
+                   'stablecoin_change_7d_pct': 4.99,
+                   'stablecoin_change_30d_pct': -29.83,
+                   'net_flow_7d_usd': 31949403.71,
+                   'protocol_tvl_weighted_change_7d_pct': -1.22,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'aptos_chain': {'aptos_tvl_usd': 26677673.6,
+                 'global_tvl_rank': 43,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60082828898.76,
+                 'share_of_all_defi_tvl_pct': 0.044,
+                 'chains_ranked_above': [{'chain': 'TON', 'tvl_usd': 30261368.64},
+                                         {'chain': 'Vaulta', 'tvl_usd': 27879316.02}],
+                 'chains_ranked_below': [{'chain': 'XRPL', 'tvl_usd': 25381281.29},
+                                         {'chain': 'THORChain', 'tvl_usd': 24787703.35}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 32870574607.46},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4074078112.05},
+                                 {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985936793.88},
+                                 {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3642316313.66}]},
+ 'top_protocols': {'leader': 'Decibel',
+                   'leader_share_pct': 53.74,
+                   'top3_share_pct': 76.58,
+                   'hhi': 3222.0,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Decibel',
+                             'category': 'Derivatives',
+                             'aptos_tvl_usd': 19319228.17,
+                             'share_of_aptos_defi_pct': 53.74,
+                             'tvl_change_1d_pct': -0.02,
+                             'tvl_change_7d_pct': 0.04},
+                            {'protocol': 'KAIO',
+                             'category': 'RWA',
+                             'aptos_tvl_usd': 5260326.77,
+                             'share_of_aptos_defi_pct': 14.63,
+                             'tvl_change_1d_pct': 0.0,
+                             'tvl_change_7d_pct': 0.0},
+                            {'protocol': 'Echelon Market',
+                             'category': 'Lending',
+                             'aptos_tvl_usd': 2953080.38,
+                             'share_of_aptos_defi_pct': 8.21,
+                             'tvl_change_1d_pct': 0.17,
+                             'tvl_change_7d_pct': -3.31},
+                            {'protocol': 'Amnis Finance',
+                             'category': 'Liquid Staking',
+                             'aptos_tvl_usd': 1641696.67,
+                             'share_of_aptos_defi_pct': 4.57,
+                             'tvl_change_1d_pct': 1.56,
+                             'tvl_change_7d_pct': 4.65},
+                            {'protocol': 'Propbase',
+                             'category': 'RWA',
+                             'aptos_tvl_usd': 1373357.41,
+                             'share_of_aptos_defi_pct': 3.82,
+                             'tvl_change_1d_pct': -0.08,
+                             'tvl_change_7d_pct': 0.11}]},
+ 'stablecoins': {'total_aptos_stablecoin_supply_usd': 671684612.9,
+                 'total_change_1d_pct': -0.69,
+                 'total_change_7d_pct': 4.99,
+                 'total_change_30d_pct': -29.83,
+                 'net_flow_7d_usd': 31949403.71,
+                 'usdc_dominance_pct': 26.43,
+                 'usdt_dominance_pct': 68.4,
+                 'featured': {'USDT': 459416663.25,
+                              'USDC': 177497236.2,
+                              'USD1': 17532385.08,
+                              'FRXUSD': 0.02,
+                              'USDCBL': 17234481.02,
+                              'MOD': 3847.33}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 3.294,
+                'best_stablecoin_pool': {'project': 'echelon-market',
+                                         'symbol': 'USDC',
+                                         'pool_meta': None,
+                                         'pool_id': '5a97dc57-ea99-4d8b-aac9-b1b8b80c6b60',
+                                         'tvl_usd': 1068603.0,
+                                         'apy_pct': 3.294,
+                                         'apy_base_pct': 2.27,
+                                         'apy_reward_pct': 1.024,
+                                         'apy_mean_30d_pct': 3.531,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                'top_stablecoin_pools_by_apy': [{'project': 'echelon-market',
+                                                 'symbol': 'USDC',
+                                                 'pool_meta': None,
+                                                 'pool_id': '5a97dc57-ea99-4d8b-aac9-b1b8b80c6b60',
+                                                 'tvl_usd': 1068603.0,
+                                                 'apy_pct': 3.294,
+                                                 'apy_base_pct': 2.27,
+                                                 'apy_reward_pct': 1.024,
+                                                 'apy_mean_30d_pct': 3.531,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'}],
+                'top_pools_by_tvl': [{'project': 'blackrock-buidl',
+                                      'symbol': 'BUIDL',
+                                      'pool_meta': None,
+                                      'pool_id': 'bd0f5a2a-5d74-40bd-a7db-bf1538b314a2',
+                                      'tvl_usd': 48708809.0,
+                                      'apy_pct': 4.093,
+                                      'apy_base_pct': 4.093,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 3.973,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'amnis-finance',
+                                      'symbol': 'APT',
+                                      'pool_meta': None,
+                                      'pool_id': '490006e3-284b-4107-9bb9-99906b7880b2',
+                                      'tvl_usd': 1515145.0,
+                                      'apy_pct': 2.371,
+                                      'apy_base_pct': 2.371,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 2.361,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}]},
+ 'agent_brief': 'Aptos holds $26.7M TVL, #43 among 426 chains (0.044% of all DeFi TVL). Aptos stablecoin '
+                'supply is $671.7M (-0.69% 1d, +4.99% 7d), signalling inflows; USDC dominance 26.43%, USDT '
+                'dominance 68.4%. Decibel leads Aptos DeFi with 53.74% share (top-3 76.58%, HHI 3222.0, '
+                'highly_concentrated). TVL-weighted Aptos stablecoin APY is 3.294%, with echelon-market USDC '
+                'best at 3.294% ($1.1M TVL). Informational only; not financial advice.'}
+
+
+APTOS_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/aptos-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Aptos ecosystem size and structure: live Aptos chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Aptos DeFi protocols by Aptos TVL (Decibel, KAIO, "
+            "Echelon Market, Amnis Finance, Hyperion, Thala and others) with category, 1d/7d growth and share; protocol "
+            "concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, with "
+            "stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _APTOS_NO_PARAMS,
+        "output_example": _APTOS_TVL_EXAMPLE,
+        "tags": ["aptos", "tvl", "defi", "protocols", "concentration"],
+    },
+    "/v1/aptos-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Aptos stablecoin flows and yields: live Aptos stablecoin supply breakdown (USDT, "
+            "USDC, USD1, USDCBL, MOD, frxUSD) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDC/USDT "
+            "dominance; top Aptos DeFi yield pools (Aries Markets, Amnis Finance, Thala, Echelon, Hyperion, Merkle Trade and others, "
+            "TVL >= $1M) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _APTOS_NO_PARAMS,
+        "output_example": _APTOS_YS_EXAMPLE,
+        "tags": ["aptos", "stablecoins", "yields", "flows"],
+    },
+    "/v1/aptos-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need an Aptos ecosystem call: structured agent brief combining the Aptos capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDC/USDT dominance, and top Aptos yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _APTOS_NO_PARAMS,
+        "output_example": _APTOS_BR_EXAMPLE,
+        "tags": ["aptos", "ecosystem", "brief", "agent"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **APTOS_PRODUCTS}
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -517,7 +1015,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -564,6 +1062,28 @@ async def v1_market_regime_brief() -> JSONResponse:
     return await _guard(market_regime_brief())
 
 
+async def _run_aptos(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/aptos-tvl-protocols")
+async def v1_aptos_tvl_protocols() -> JSONResponse:
+    return await _run_aptos(aptos_tvl_protocols())
+
+
+@app.get("/v1/aptos-yields-stablecoins")
+async def v1_aptos_yields_stablecoins() -> JSONResponse:
+    return await _run_aptos(aptos_yields_stablecoins())
+
+
+@app.get("/v1/aptos-ecosystem-brief")
+async def v1_aptos_ecosystem_brief() -> JSONResponse:
+    return await _run_aptos(aptos_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -575,6 +1095,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "aptos_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in APTOS_PRODUCTS.items()},
     }
 
 
@@ -601,7 +1122,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -609,7 +1130,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -637,6 +1158,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/sentiment-dominance": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/sector-rotation": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/market-regime-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Aptos Ecosystem Intel]" for path, p in APTOS_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
