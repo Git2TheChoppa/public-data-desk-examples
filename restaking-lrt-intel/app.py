@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from celoeco import celo_ecosystem_brief, celo_tvl_protocols, celo_yields_stablecoins
+from taikoeco import taiko_ecosystem_brief, taiko_tvl_protocols, taiko_yields_stablecoins
 from restaking import lrt_pegs_yields, restaking_risk_brief, restaking_tvl_share
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -1004,6 +1005,324 @@ CELO_PRODUCTS: dict[str, dict[str, Any]] = {
 
 ALL_PRODUCTS = {**PRODUCTS, **CELO_PRODUCTS}
 
+# --- Milestone #65: Taiko Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, verbose note fields
+# omitted) to stay well under PayAI's 5KB output.example limit; live responses return the full lists and fields.
+# DefiLlama chain key is "Taiko" on all 4 sources (/v2/chains, protocols chainTvls, stablecoins, yields).
+# DefiLlama yields /pools lists only small Taiko pools (below the $1M min TVL), so largest_taiko_pools_any_tvl is used.
+_TAIKO_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_TAIKO_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T14:44:05+00:00',
+ 'chain': 'Taiko',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'taiko_chain': {'taiko_tvl_usd': 130000.97,
+                 'global_tvl_rank': 167,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60678444387.86,
+                 'share_of_all_defi_tvl_pct': 0.0,
+                 'chains_ranked_above': [{'chain': 'Oasis Sapphire', 'tvl_usd': 151948.63},
+                                         {'chain': 'VeChain', 'tvl_usd': 142574.42}],
+                 'chains_ranked_below': [{'chain': 'Oasys', 'tvl_usd': 128394.74},
+                                         {'chain': 'XO', 'tvl_usd': 126545.91}],
+                 'chains_with_positive_tvl': 276,
+                 'rank_note': None},
+ 'taiko_defi': {'taiko_defi_protocols_count': 35,
+                'taiko_protocols_listed_by_defillama': 48,
+                'data_note': None,
+                'sum_taiko_defi_protocol_tvl_usd': 130375.81,
+                'top_protocols': [{'rank': 1,
+                                   'protocol': 'iZiSwap',
+                                   'category': 'Dexs',
+                                   'taiko_tvl_usd': 37825.95,
+                                   'share_of_taiko_defi_pct': 29.01,
+                                   'tvl_change_1d_pct': 2.38,
+                                   'tvl_change_7d_pct': 4.91},
+                                  {'rank': 2,
+                                   'protocol': 'Taiko Swap',
+                                   'category': 'Dexs',
+                                   'taiko_tvl_usd': 17332.58,
+                                   'share_of_taiko_defi_pct': 13.29,
+                                   'tvl_change_1d_pct': 0.92,
+                                   'tvl_change_7d_pct': 1.31},
+                                  {'rank': 3,
+                                   'protocol': 'Ritsu Protocol',
+                                   'category': 'Dexs',
+                                   'taiko_tvl_usd': 14038.52,
+                                   'share_of_taiko_defi_pct': 10.77,
+                                   'tvl_change_1d_pct': 0.85,
+                                   'tvl_change_7d_pct': 1.3},
+                                  {'rank': 4,
+                                   'protocol': 'Symbiosis',
+                                   'category': 'Cross Chain Bridge',
+                                   'taiko_tvl_usd': 14036.23,
+                                   'share_of_taiko_defi_pct': 10.77,
+                                   'tvl_change_1d_pct': -1.11,
+                                   'tvl_change_7d_pct': -2.42},
+                                  {'rank': 5,
+                                   'protocol': 'Hana Finance',
+                                   'category': 'Lending',
+                                   'taiko_tvl_usd': 12579.74,
+                                   'share_of_taiko_defi_pct': 9.65,
+                                   'tvl_change_1d_pct': 0.0,
+                                   'tvl_change_7d_pct': 1.53}],
+                'concentration': {'hhi': 1452.1,
+                                  'hhi_label': 'unconcentrated',
+                                  'top3_share_pct': 53.08,
+                                  'leader': 'iZiSwap',
+                                  'leader_share_pct': 29.01,
+                                  'basis': 'share of summed Taiko TVL across DeFi protocols (excludes '
+                                           'CEX/Bridge categories)'},
+                'tvl_weighted_change_1d_pct': 1.38,
+                'tvl_weighted_change_7d_pct': 4.02,
+                'category_breakdown': [{'category': 'Dexs', 'taiko_tvl_usd': 96802.29, 'share_pct': 74.25},
+                                       {'category': 'Cross Chain Bridge',
+                                        'taiko_tvl_usd': 17994.05,
+                                        'share_pct': 13.8},
+                                       {'category': 'Lending', 'taiko_tvl_usd': 14983.93, 'share_pct': 11.49},
+                                       {'category': 'Liquidity Manager',
+                                        'taiko_tvl_usd': 348.85,
+                                        'share_pct': 0.27}],
+                'non_defi_context': [{'protocol': 'Gate', 'category': 'CEX', 'taiko_tvl_usd': 83555.58},
+                                     {'protocol': 'Bybit', 'category': 'CEX', 'taiko_tvl_usd': 72400.89},
+                                     {'protocol': 'KuCoin', 'category': 'CEX', 'taiko_tvl_usd': 8476.35}]},
+ 'summary': 'Taiko chain TVL is $130.0k, rank #167 of 426 chains (0.0% of all-chain DeFi TVL). Top Taiko '
+            'DeFi protocols: iZiSwap $37.8k, Taiko Swap $17.3k, Ritsu Protocol $14.0k. Top-3 share 53.08%, '
+            'HHI 1452.1 (unconcentrated); TVL-weighted protocol change +1.38% 1d / +4.02% 7d.'}
+
+_TAIKO_YS_EXAMPLE: dict = {'as_of': '2026-12-24T14:44:06+00:00',
+ 'chain': 'Taiko',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'taiko_stablecoins': {'total_taiko_stablecoin_supply_usd': 763325.8,
+                       'total_change_1d_pct': 0.0,
+                       'total_change_7d_pct': -0.75,
+                       'total_change_30d_pct': -3.24,
+                       'net_flow_1d_usd': 0.0,
+                       'net_flow_7d_usd': -5765.67,
+                       'net_flow_30d_usd': -25543.7,
+                       'usd_pegged_supply_usd': 763325.8,
+                       'stablecoins_tracked': 5,
+                       'usde_dominance_pct': 0.0,
+                       'usdc_dominance_pct': 25.7,
+                       'usdt_dominance_pct': 4.38,
+                       'dai_dominance_pct': 0.0,
+                       'frax_dominance_pct': 0.0,
+                       'usdg_dominance_pct': 0.0,
+                       'pyusd_dominance_pct': 0.0,
+                       'usdsc_dominance_pct': 0.0,
+                       'taiko_stablecoins_listed_by_defillama': 5,
+                       'featured': {'USDA': {'supply_usd': 533333.57, 'change_7d_pct': 0.0},
+                                    'USDC': {'supply_usd': 196138.72, 'change_7d_pct': -2.83},
+                                    'USDT': {'supply_usd': 33418.25, 'change_7d_pct': -0.15},
+                                    'DAI': {'supply_usd': 27.23, 'change_7d_pct': 0.0}},
+                       'unpriced_stablecoins': [],
+                       'no_price_stablecoins': [{'symbol': 'USDA',
+                                                 'supply_usd_at_peg': 533333.57,
+                                                 'share_pct': 69.87}],
+                       'depegged_stablecoins': [],
+                       'priced_stablecoin_supply_usd': 229992.23,
+                       'top_stablecoins': [{'symbol': 'USDA',
+                                            'price_usd': None,
+                                            'supply_usd': 533333.57,
+                                            'share_pct': 69.87,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': 0.0},
+                                           {'symbol': 'USDC',
+                                            'price_usd': 0.9997391705,
+                                            'supply_usd': 196138.72,
+                                            'share_pct': 25.7,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': -2.83,
+                                            'change_30d_pct': -11.37},
+                                           {'symbol': 'USDT',
+                                            'price_usd': 0.99895,
+                                            'supply_usd': 33418.25,
+                                            'share_pct': 4.38,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': -0.15,
+                                            'change_30d_pct': -1.1},
+                                           {'symbol': 'crvUSD',
+                                            'price_usd': 0.9966749767596373,
+                                            'supply_usd': 408.03,
+                                            'share_pct': 0.05,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': -1.72},
+                                           {'symbol': 'DAI',
+                                            'price_usd': 1.000116494881642,
+                                            'supply_usd': 27.23,
+                                            'share_pct': 0.0,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': 0.0}]},
+ 'taiko_yields': {'min_pool_tvl_usd': 1000000.0,
+                  'taiko_pools_total': 1,
+                  'taiko_pools_above_min_tvl': 0,
+                  'taiko_pools_below_min_tvl': 1,
+                  'data_note': None,
+                  'below_min_tvl_note': 'None of the 1 Taiko pools listed by DefiLlama currently has TVL >= '
+                                        '$1M, so top_pools_by_tvl / top_stablecoin_pools_by_apy / projects '
+                                        'are empty; see largest_taiko_pools_any_tvl.',
+                  'largest_taiko_pools_any_tvl': [{'project': 'symbiosis',
+                                                   'symbol': 'WETH',
+                                                   'tvl_usd': 14001.0,
+                                                   'apy_pct': 0.104,
+                                                   'apy_base_pct': 0.104,
+                                                   'apy_mean_30d_pct': 0.073,
+                                                   'stablecoin': False}],
+                  'top_pools_by_tvl': [],
+                  'top_stablecoin_pools_by_apy': [],
+                  'tvl_weighted_stablecoin_apy_pct': None,
+                  'best_stablecoin_pool': None,
+                  'projects': []},
+ 'summary': 'Taiko stablecoin supply $763.3k (+0.00% 1d, -0.75% 7d, -3.24% 30d; 7d net flow $-5.8k); USDC '
+            'dominance 25.7%, USDT dominance 4.38%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDA '
+            '$533.3k, USDC $196.1k, USDT $33.4k, DAI $27.23. 0 Taiko pools with TVL >= $1M; TVL-weighted '
+            'stablecoin APY n/a. None of the 1 Taiko pools listed by DefiLlama currently has TVL >= $1M, so '
+            'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects are empty; see '
+            'largest_taiko_pools_any_tvl. Largest: symbiosis WETH $14.0k TVL, 0.104% APY.'}
+
+_TAIKO_BR_EXAMPLE: dict = {'as_of': '2026-12-24T14:44:06+00:00',
+ 'chain': 'Taiko',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 763325.8,
+                   'stablecoin_change_1d_pct': 0.0,
+                   'stablecoin_change_7d_pct': -0.75,
+                   'stablecoin_change_30d_pct': -3.24,
+                   'net_flow_7d_usd': -5765.67,
+                   'protocol_tvl_weighted_change_7d_pct': 4.02,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'taiko_chain': {'taiko_tvl_usd': 130000.97,
+                 'global_tvl_rank': 167,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60678444387.86,
+                 'share_of_all_defi_tvl_pct': 0.0,
+                 'chains_ranked_above': [{'chain': 'Oasis Sapphire', 'tvl_usd': 151948.63},
+                                         {'chain': 'VeChain', 'tvl_usd': 142574.42}],
+                 'chains_ranked_below': [{'chain': 'Oasys', 'tvl_usd': 128394.74},
+                                         {'chain': 'XO', 'tvl_usd': 126545.91}],
+                 'chains_with_positive_tvl': 276,
+                 'rank_note': None},
+ 'top_protocols': {'leader': 'iZiSwap',
+                   'leader_share_pct': 29.01,
+                   'top3_share_pct': 53.08,
+                   'hhi': 1452.1,
+                   'hhi_label': 'unconcentrated',
+                   'top5': [{'protocol': 'iZiSwap',
+                             'category': 'Dexs',
+                             'taiko_tvl_usd': 37825.95,
+                             'share_of_taiko_defi_pct': 29.01,
+                             'tvl_change_1d_pct': 2.38,
+                             'tvl_change_7d_pct': 4.91},
+                            {'protocol': 'Taiko Swap',
+                             'category': 'Dexs',
+                             'taiko_tvl_usd': 17332.58,
+                             'share_of_taiko_defi_pct': 13.29,
+                             'tvl_change_1d_pct': 0.92,
+                             'tvl_change_7d_pct': 1.31},
+                            {'protocol': 'Ritsu Protocol',
+                             'category': 'Dexs',
+                             'taiko_tvl_usd': 14038.52,
+                             'share_of_taiko_defi_pct': 10.77,
+                             'tvl_change_1d_pct': 0.85,
+                             'tvl_change_7d_pct': 1.3},
+                            {'protocol': 'Symbiosis',
+                             'category': 'Cross Chain Bridge',
+                             'taiko_tvl_usd': 14036.23,
+                             'share_of_taiko_defi_pct': 10.77,
+                             'tvl_change_1d_pct': -1.11,
+                             'tvl_change_7d_pct': -2.42},
+                            {'protocol': 'Hana Finance',
+                             'category': 'Lending',
+                             'taiko_tvl_usd': 12579.74,
+                             'share_of_taiko_defi_pct': 9.65,
+                             'tvl_change_1d_pct': 0.0,
+                             'tvl_change_7d_pct': 1.53}]},
+ 'stablecoins': {'total_taiko_stablecoin_supply_usd': 763325.8,
+                 'total_change_1d_pct': 0.0,
+                 'total_change_7d_pct': -0.75,
+                 'total_change_30d_pct': -3.24,
+                 'net_flow_7d_usd': -5765.67,
+                 'usdsc_dominance_pct': 0.0,
+                 'usdc_dominance_pct': 25.7,
+                 'usdt_dominance_pct': 4.38,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDA': 533333.57, 'USDC': 196138.72, 'USDT': 33418.25, 'DAI': 27.23},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_taiko_pools_any_tvl': [{'project': 'symbiosis',
+                                                 'symbol': 'WETH',
+                                                 'tvl_usd': 14001.0,
+                                                 'apy_pct': 0.104,
+                                                 'stablecoin': False}]},
+ 'agent_brief': 'Taiko holds $130.0k TVL, #167 among 426 chains (0.0% of all DeFi TVL). Taiko stablecoin '
+                'supply is $763.3k (+0.00% 1d, -0.75% 7d), signalling neutral; USDC dominance 25.7%, USDT '
+                'dominance 4.38%. iZiSwap leads Taiko DeFi with 29.01% share (top-3 53.08%, HHI 1452.1, '
+                'unconcentrated). No Taiko stablecoin pools with TVL >= $1M and positive APY are currently '
+                'listed. Informational only; not financial advice.'}
+
+TAIKO_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/taiko-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Taiko ecosystem size and structure: live Taiko chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Taiko DeFi protocols by Taiko TVL (iZiSwap, Taiko Swap, "
+            "Ritsu Protocol, Symbiosis, Hana Finance, Panko Finance and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report "
+            "upstream status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _TAIKO_NO_PARAMS,
+        "output_example": _TAIKO_TVL_EXAMPLE,
+        "tags": ["taiko", "taiko-chain", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/taiko-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Taiko stablecoin flows and yields: live Taiko stablecoin supply breakdown (USDA, "
+            "USDC, USDT, crvUSD, DAI) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDC/USDT/DAI "
+            "dominance; Taiko DeFi yield pools (TVL >= $1M plus largest_taiko_pools_any_tvl) by TVL and top stablecoin "
+            "pools by APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for unpriced or "
+            "depegged stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _TAIKO_NO_PARAMS,
+        "output_example": _TAIKO_YS_EXAMPLE,
+        "tags": ["taiko", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/taiko-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Taiko ecosystem call: structured agent brief combining the Taiko capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and Taiko yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _TAIKO_NO_PARAMS,
+        "output_example": _TAIKO_BR_EXAMPLE,
+        "tags": ["taiko", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**ALL_PRODUCTS, **TAIKO_PRODUCTS}
+
+
 
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
@@ -1101,6 +1420,28 @@ async def v1_celo_ecosystem_brief() -> JSONResponse:
     return await _run_celo(celo_ecosystem_brief())
 
 
+async def _run_taiko(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/taiko-tvl-protocols")
+async def v1_taiko_tvl_protocols() -> JSONResponse:
+    return await _run_taiko(taiko_tvl_protocols())
+
+
+@app.get("/v1/taiko-yields-stablecoins")
+async def v1_taiko_yields_stablecoins() -> JSONResponse:
+    return await _run_taiko(taiko_yields_stablecoins())
+
+
+@app.get("/v1/taiko-ecosystem-brief")
+async def v1_taiko_ecosystem_brief() -> JSONResponse:
+    return await _run_taiko(taiko_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1113,6 +1454,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "celo_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in CELO_PRODUCTS.items()},
+        "taiko_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in TAIKO_PRODUCTS.items()},
     }
 
 
@@ -1176,6 +1518,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/restaking-tvl-share": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/restaking-risk-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Celo Ecosystem Intel]" for path, p in CELO_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Taiko Ecosystem Intel]" for path, p in TAIKO_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
