@@ -46,33 +46,90 @@ function takerFeeRate(m) {
 // Polymarket taker fee per share = feeRate * p * (1 - p)  (docs.polymarket.com/trading/fees)
 const feePerShare = (rate, p) => rate * p * (1 - p);
 
-async function fetchEvents() {
-  const pages = await Promise.all(
-    Array.from({ length: CONFIG.eventPages }, (_, i) =>
-      getJson(`${CONFIG.gammaBase}/events?active=true&closed=false&limit=100&offset=${i * 100}&order=volume24hr&ascending=false`).catch((e) => ({ __err: e.message }))
-    )
-  );
+// Memory: Gamma /events pages embed every nested market with long descriptions (~13 MB JSON per
+// 100 events, ~24k nested markets across 8 pages). We fetch pages one at a time and immediately
+// project each object down to the handful of fields the scanners actually read, so the raw page
+// can be garbage-collected before the next one is downloaded.
+const slimMarket = (m) => ({
+  active: m.active,
+  closed: m.closed,
+  enableOrderBook: m.enableOrderBook,
+  negRiskOther: m.negRiskOther,
+  groupItemTitle: m.groupItemTitle,
+  question: m.question,
+  slug: m.slug,
+  clobTokenIds: m.clobTokenIds,
+  outcomes: m.outcomes,
+  outcomePrices: m.outcomePrices,
+  bestBid: m.bestBid,
+  bestAsk: m.bestAsk,
+  spread: m.spread,
+  oneDayPriceChange: m.oneDayPriceChange,
+  oneWeekPriceChange: m.oneWeekPriceChange,
+  volume24hr: m.volume24hr,
+  volume1wk: m.volume1wk,
+  volumeNum: m.volumeNum,
+  volume: m.volume,
+  liquidityNum: m.liquidityNum,
+  liquidity: m.liquidity,
+  endDate: m.endDate,
+  feesEnabled: m.feesEnabled,
+  feeSchedule: m.feeSchedule ? { rate: m.feeSchedule.rate } : undefined,
+  events: m.events?.[0]?.slug ? [{ slug: m.events[0].slug }] : undefined
+});
+
+const slimEvent = (e) => ({
+  negRisk: e.negRisk,
+  negRiskAugmented: e.negRiskAugmented,
+  title: e.title,
+  slug: e.slug,
+  volume24hr: e.volume24hr,
+  volume: e.volume,
+  liquidity: e.liquidity,
+  endDate: e.endDate,
+  markets: Array.isArray(e.markets) ? e.markets.map(slimMarket) : []
+});
+
+async function fetchPagesSequential(kind, pages, project, extraQuery = "") {
   const out = [];
   const errors = [];
-  for (const p of pages) {
-    if (Array.isArray(p)) out.push(...p);
-    else errors.push(p?.__err || "bad page");
+  for (let i = 0; i < pages; i++) {
+    try {
+      const p = await getJson(`${CONFIG.gammaBase}/${kind}?active=true&closed=false&limit=100&offset=${i * 100}&order=volume24hr&ascending=false${extraQuery}`);
+      if (Array.isArray(p)) {
+        for (const x of p) out.push(project(x));
+        if (p.length < 100) break; // last page
+      } else errors.push("bad page");
+    } catch (e) {
+      errors.push(e.message);
+    }
+  }
+  return { out, errors };
+}
+
+async function fetchEvents() {
+  // Memory: by default Gamma embeds every nested market in /events (~43 MB of JSON for the top
+  // 100 events, ~24k nested markets). include_markets=false drops them (~0.5 MB per 100 events).
+  // Nested markets are only needed for neg-risk basket analysis and the volume-leader market
+  // counts, so they are loaded per event afterwards, one event at a time.
+  const { out, errors } = await fetchPagesSequential("events", CONFIG.eventPages, slimEvent, "&include_markets=false");
+  const need = out.filter((e, i) => e.negRisk || i < 25);
+  for (const e of need) {
+    try {
+      const full = await getJson(`${CONFIG.gammaBase}/events?slug=${encodeURIComponent(e.slug)}`);
+      if (Array.isArray(full) && full[0]) {
+        e.markets = Array.isArray(full[0].markets) ? full[0].markets.map(slimMarket) : [];
+        if (full[0].negRiskAugmented !== undefined) e.negRiskAugmented = full[0].negRiskAugmented;
+      }
+    } catch (err) {
+      errors.push(err.message);
+    }
   }
   return { events: out, errors };
 }
 
 async function fetchTopMarkets() {
-  const pages = await Promise.all(
-    Array.from({ length: CONFIG.marketPages }, (_, i) =>
-      getJson(`${CONFIG.gammaBase}/markets?active=true&closed=false&limit=100&offset=${i * 100}&order=volume24hr&ascending=false`).catch((e) => ({ __err: e.message }))
-    )
-  );
-  const out = [];
-  const errors = [];
-  for (const p of pages) {
-    if (Array.isArray(p)) out.push(...p);
-    else errors.push(p?.__err || "bad page");
-  }
+  const { out, errors } = await fetchPagesSequential("markets", CONFIG.marketPages, slimMarket);
   return { markets: out, errors };
 }
 
@@ -280,7 +337,9 @@ export async function buildSnapshot({ force = false } = {}) {
   if (cache.inflight) return cache.inflight;
   cache.inflight = (async () => {
     const t0 = Date.now();
-    const [{ events, errors: eErr }, { markets, errors: mErr }] = await Promise.all([fetchEvents(), fetchTopMarkets()]);
+    // Sequential (not parallel) so the two download/parse peaks never overlap.
+    const { events, errors: eErr } = await fetchEvents();
+    const { markets, errors: mErr } = await fetchTopMarkets();
     if (!events.length && !markets.length) {
       if (cache.data) return { ...cache.data, stale: true };
       throw new Error("Polymarket APIs unavailable: " + [...eErr, ...mErr].join("; "));
@@ -345,8 +404,9 @@ export async function buildSnapshot({ force = false } = {}) {
       wideSpread: wide,
       multiOutcome: flagged.map(publicArb),
       opportunities,
-      _events: events,
-      _markets: markets
+      // Slim slug index for /v1/markets/:slug (no raw Gamma objects are retained).
+      _eventSlugs: new Set(events.map((e) => e.slug)),
+      _marketSlugs: buildMarketSlugSet(events, markets)
     };
     cache = { at: Date.now(), data, inflight: null };
     return data;
@@ -354,8 +414,15 @@ export async function buildSnapshot({ force = false } = {}) {
   try { return await cache.inflight; } finally { cache.inflight = null; }
 }
 
+function buildMarketSlugSet(events, markets) {
+  const set = new Set();
+  for (const m of markets) if (m.slug) set.add(m.slug);
+  for (const e of events) for (const m of e.markets || []) if (m.slug) set.add(m.slug);
+  return set;
+}
+
 export function stripInternal(s) {
-  const { _events, _markets, opportunities, ...rest } = s;
+  const { _eventSlugs, _marketSlugs, opportunities, ...rest } = s;
   return rest;
 }
 
@@ -416,13 +483,17 @@ export function fullMovers(s, { limit = 50 } = {}) {
 export async function marketEdge(s, slug) {
   const clean = String(slug || "").trim().toLowerCase();
   if (!/^[a-z0-9-]{1,200}$/.test(clean)) return null;
-  let event = (s._events || []).find((e) => e.slug === clean) || null;
-  let market = (s._markets || []).find((m) => m.slug === clean) || null;
-  if (!market && !event) {
-    for (const e of s._events || []) {
-      const m = (e.markets || []).find((x) => x.slug === clean);
-      if (m) { market = m; event = e; break; }
-    }
+  let event = null;
+  let market = null;
+  if ((s._eventSlugs || new Set()).has(clean)) {
+    // Known event slug: fetch the full live event (raw events are not kept in memory).
+    const ev = await getJson(`${CONFIG.gammaBase}/events?slug=${encodeURIComponent(clean)}`).catch(() => []);
+    if (Array.isArray(ev) && ev[0]) event = ev[0];
+  }
+  if (!event && (s._marketSlugs || new Set()).has(clean)) {
+    // Known market slug: fetch the live market (raw snapshot markets are not kept in memory).
+    const mk = await getJson(`${CONFIG.gammaBase}/markets?slug=${encodeURIComponent(clean)}`).catch(() => []);
+    if (Array.isArray(mk) && mk[0]) { market = mk[0]; if (mk[0].events?.[0]) event = mk[0].events[0]; }
   }
   if (!event && !market) {
     const [ev, mk] = await Promise.all([
