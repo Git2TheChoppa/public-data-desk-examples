@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from lineaeco import linea_ecosystem_brief, linea_tvl_protocols, linea_yields_stablecoins
+from algorandeco import algorand_ecosystem_brief, algorand_tvl_protocols, algorand_yields_stablecoins
 from scanner import futures_basis, iv_surface, options_flow_summary
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -613,7 +614,475 @@ LINEA_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **LINEA_PRODUCTS}
+# --- Milestone #53: Algorand Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, pool_id omitted) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_ALGORAND_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_ALGORAND_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T12:42:59+00:00',
+ 'chain': 'Algorand',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'algorand_chain': {'algorand_tvl_usd': 31792022.16,
+                    'global_tvl_rank': 37,
+                    'chains_ranked': 426,
+                    'all_chains_tvl_usd': 60582673305.07,
+                    'share_of_all_defi_tvl_pct': 0.052,
+                    'chains_ranked_above': [{'chain': 'Cardano', 'tvl_usd': 35370095.0},
+                                            {'chain': 'Starknet', 'tvl_usd': 35325714.96}],
+                    'chains_ranked_below': [{'chain': 'RISE', 'tvl_usd': 31176253.62},
+                                            {'chain': 'Hydration', 'tvl_usd': 30696365.85}],
+                    'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33206993895.41},
+                                    {'rank': 2, 'chain': 'Base', 'tvl_usd': 4136798081.74},
+                                    {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4107499970.82},
+                                    {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3991433182.6},
+                                    {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3674506774.3}],
+                    'chains_with_positive_tvl': 273,
+                    'rank_note': None},
+ 'algorand_defi': {'algorand_defi_protocols_count': 31,
+                   'algorand_protocols_listed_by_defillama': 52,
+                   'data_note': None,
+                   'sum_algorand_defi_protocol_tvl_usd': 229042307.27,
+                   'top_protocols': [{'rank': 1,
+                                      'protocol': 'Lofty',
+                                      'slug': 'lofty',
+                                      'category': 'RWA',
+                                      'parent_protocol': None,
+                                      'algorand_tvl_usd': 101468717.52,
+                                      'share_of_algorand_defi_pct': 44.3,
+                                      'tvl_change_1d_pct': 0.01,
+                                      'tvl_change_7d_pct': 0.01,
+                                      'overlaps_underlying': False},
+                                     {'rank': 2,
+                                      'protocol': 'Reti Pooling',
+                                      'slug': 'reti-pooling',
+                                      'category': 'Staking Pool',
+                                      'parent_protocol': None,
+                                      'algorand_tvl_usd': 65103782.69,
+                                      'share_of_algorand_defi_pct': 28.42,
+                                      'tvl_change_1d_pct': 1.54,
+                                      'tvl_change_7d_pct': 11.03,
+                                      'overlaps_underlying': False},
+                                     {'rank': 3,
+                                      'protocol': 'xALGO Liquid Staking',
+                                      'slug': 'xalgo-liquid-staking',
+                                      'category': 'Liquid Staking',
+                                      'parent_protocol': 'parent#folks-finance',
+                                      'algorand_tvl_usd': 26857200.76,
+                                      'share_of_algorand_defi_pct': 11.73,
+                                      'tvl_change_1d_pct': 0.97,
+                                      'tvl_change_7d_pct': 10.68,
+                                      'overlaps_underlying': False},
+                                     {'rank': 4,
+                                      'protocol': 'Folks Finance Lending',
+                                      'slug': 'folks-finance-lending',
+                                      'category': 'Lending',
+                                      'parent_protocol': 'parent#folks-finance',
+                                      'algorand_tvl_usd': 24552789.82,
+                                      'share_of_algorand_defi_pct': 10.72,
+                                      'tvl_change_1d_pct': 1.12,
+                                      'tvl_change_7d_pct': 8.85,
+                                      'overlaps_underlying': False},
+                                     {'rank': 5,
+                                      'protocol': 'Tinyman',
+                                      'slug': 'tinyman',
+                                      'category': 'Dexs',
+                                      'parent_protocol': None,
+                                      'algorand_tvl_usd': 5068782.56,
+                                      'share_of_algorand_defi_pct': 2.21,
+                                      'tvl_change_1d_pct': 0.9,
+                                      'tvl_change_7d_pct': 5.6,
+                                      'overlaps_underlying': False},
+                                     {'rank': 6,
+                                      'protocol': 'Meld Gold',
+                                      'slug': 'meld-gold',
+                                      'category': 'RWA',
+                                      'parent_protocol': None,
+                                      'algorand_tvl_usd': 1774749.77,
+                                      'share_of_algorand_defi_pct': 0.77,
+                                      'tvl_change_1d_pct': 1.84,
+                                      'tvl_change_7d_pct': -1.42,
+                                      'overlaps_underlying': False},
+                                     {'rank': 7,
+                                      'protocol': 'Messina Liquid Staking',
+                                      'slug': 'messina-liquid-staking',
+                                      'category': 'Liquid Staking',
+                                      'parent_protocol': 'parent#messina.one',
+                                      'algorand_tvl_usd': 1322635.0,
+                                      'share_of_algorand_defi_pct': 0.58,
+                                      'tvl_change_1d_pct': 1.36,
+                                      'tvl_change_7d_pct': 11.29,
+                                      'overlaps_underlying': False},
+                                     {'rank': 8,
+                                      'protocol': 'Pact',
+                                      'slug': 'pact',
+                                      'category': 'Dexs',
+                                      'parent_protocol': None,
+                                      'algorand_tvl_usd': 1024823.0,
+                                      'share_of_algorand_defi_pct': 0.45,
+                                      'tvl_change_1d_pct': 1.55,
+                                      'tvl_change_7d_pct': -0.74,
+                                      'overlaps_underlying': False}],
+                   'concentration': {'hhi': 3029.1,
+                                     'hhi_label': 'highly_concentrated',
+                                     'top3_share_pct': 84.45,
+                                     'leader': 'Lofty',
+                                     'leader_share_pct': 44.3,
+                                     'basis': 'share of summed Algorand TVL across DeFi protocols (excludes CEX/Bridge '
+                                              'categories)'},
+                   'tvl_weighted_change_1d_pct': 0.74,
+                   'tvl_weighted_change_7d_pct': 5.58,
+                   'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                  'momentum proxy.',
+                   'category_breakdown': [{'category': 'RWA', 'algorand_tvl_usd': 103269017.02, 'share_pct': 45.09},
+                                          {'category': 'Staking Pool',
+                                           'algorand_tvl_usd': 65103782.69,
+                                           'share_pct': 28.42},
+                                          {'category': 'Liquid Staking',
+                                           'algorand_tvl_usd': 28849694.78,
+                                           'share_pct': 12.6},
+                                          {'category': 'Lending', 'algorand_tvl_usd': 25310132.81, 'share_pct': 11.05},
+                                          {'category': 'Dexs', 'algorand_tvl_usd': 6237141.66, 'share_pct': 2.72},
+                                          {'category': 'Prediction Market',
+                                           'algorand_tvl_usd': 182338.04,
+                                           'share_pct': 0.08}],
+                   'non_defi_context': [{'protocol': 'Binance CEX',
+                                         'category': 'CEX',
+                                         'algorand_tvl_usd': 105171214.87},
+                                        {'protocol': 'KuCoin', 'category': 'CEX', 'algorand_tvl_usd': 4497285.47},
+                                        {'protocol': 'Gate', 'category': 'CEX', 'algorand_tvl_usd': 2587220.59}],
+                   'example_note': 'Discovery example trimmed to top 8 protocols / 6 categories / 3 non-DeFi rows; '
+                                   'live responses list up to 15 protocols and full category breakdowns.'},
+ 'summary': 'Algorand chain TVL is $31.8M, rank #37 of 426 chains (0.052% of all-chain DeFi TVL). Top Algorand DeFi '
+            'protocols: Lofty $101.5M, Reti Pooling $65.1M, xALGO Liquid Staking $26.9M. Top-3 share 84.45%, HHI '
+            '3029.1 (highly_concentrated); TVL-weighted protocol change +0.74% 1d / +5.58% 7d.'}
+
+_ALGORAND_YS_EXAMPLE: dict = {'as_of': '2026-12-24T12:43:00+00:00',
+ 'chain': 'Algorand',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'algorand_stablecoins': {'total_algorand_stablecoin_supply_usd': 68408784.69,
+                          'total_change_1d_pct': 3.74,
+                          'total_change_7d_pct': 20.43,
+                          'total_change_30d_pct': -49.14,
+                          'net_flow_1d_usd': 2465078.93,
+                          'net_flow_7d_usd': 11606887.41,
+                          'net_flow_30d_usd': -66084138.82,
+                          'usd_pegged_supply_usd': 67982716.78,
+                          'stablecoins_tracked': 8,
+                          'usde_dominance_pct': 0.0,
+                          'usdc_dominance_pct': 97.92,
+                          'usdt_dominance_pct': 1.23,
+                          'dai_dominance_pct': 0.0,
+                          'stbl_dominance_pct': 0.21,
+                          'eur_dominance_pct': 0.62,
+                          'wad_dominance_pct': 0.02,
+                          'dominance_note': 'Shares of total Algorand stablecoin supply (USD value, incl. any non-USD '
+                                            'pegs). USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                            'USDT0 if listed separately.',
+                          'algorand_stablecoins_listed_by_defillama': 9,
+                          'top_stablecoins': [{'symbol': 'USDC',
+                                               'name': 'USD Coin',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.9997741799999998,
+                                               'supply_usd': 66988106.15,
+                                               'share_pct': 97.92,
+                                               'change_1d_pct': 3.82,
+                                               'change_7d_pct': 20.96,
+                                               'change_30d_pct': -49.66},
+                                              {'symbol': 'USDT',
+                                               'name': 'Tether',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.99898,
+                                               'supply_usd': 840492.1,
+                                               'share_pct': 1.23,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': 0.0},
+                                              {'symbol': 'EURQ',
+                                               'name': 'Quantoz EURQ',
+                                               'peg_type': 'peggedEUR',
+                                               'price_usd': 1.0724838677400836,
+                                               'supply_usd': 345160.82,
+                                               'share_pct': 0.5,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.01,
+                                               'change_30d_pct': 0.02},
+                                              {'symbol': 'STBL',
+                                               'name': 'STBL',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.712406703475603,
+                                               'supply_usd': 142294.34,
+                                               'share_pct': 0.21,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': -0.0,
+                                               'change_30d_pct': -0.05},
+                                              {'symbol': 'EURS',
+                                               'name': 'Stasis Euro',
+                                               'peg_type': 'peggedEUR',
+                                               'price_usd': 1.0698708309660854,
+                                               'supply_usd': 74587.11,
+                                               'share_pct': 0.11,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': 0.0},
+                                              {'symbol': 'WAD',
+                                               'name': 'Whale Asset Dollar',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': None,
+                                               'supply_usd': 11823.18,
+                                               'share_pct': 0.02,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': 0.21}],
+                          'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'algorand_yields': {'min_pool_tvl_usd': 1000000.0,
+                     'algorand_pools_total': 20,
+                     'algorand_pools_above_min_tvl': 4,
+                     'algorand_pools_below_min_tvl': 16,
+                     'data_note': None,
+                     'largest_algorand_pools_any_tvl': [{'project': 'folks-finance-lending',
+                                                         'symbol': 'XALGO',
+                                                         'tvl_usd': 15991873.0,
+                                                         'apy_pct': 0.0,
+                                                         'stablecoin': False},
+                                                        {'project': 'folks-finance-lending',
+                                                         'symbol': 'ALGO',
+                                                         'tvl_usd': 5621976.0,
+                                                         'apy_pct': 1.42,
+                                                         'stablecoin': False},
+                                                        {'project': 'dorkfi',
+                                                         'symbol': 'ALGO',
+                                                         'tvl_usd': 3799401.0,
+                                                         'apy_pct': 0.189,
+                                                         'stablecoin': False}],
+                     'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                     '$1M; largest_algorand_pools_any_tvl lists the biggest Algorand pools regardless '
+                                     'of size.',
+                     'top_pools_by_tvl': [{'project': 'folks-finance-lending',
+                                           'symbol': 'XALGO',
+                                           'tvl_usd': 15991873.0,
+                                           'apy_pct': 0.0,
+                                           'stablecoin': False},
+                                          {'project': 'folks-finance-lending',
+                                           'symbol': 'ALGO',
+                                           'tvl_usd': 5621976.0,
+                                           'apy_pct': 1.42,
+                                           'stablecoin': False},
+                                          {'project': 'dorkfi',
+                                           'symbol': 'ALGO',
+                                           'tvl_usd': 3799401.0,
+                                           'apy_pct': 0.189,
+                                           'stablecoin': False}],
+                     'top_stablecoin_pools_by_apy': [{'project': 'folks-finance-lending',
+                                                      'symbol': 'USDC',
+                                                      'tvl_usd': 1289147.0,
+                                                      'apy_pct': 4.22,
+                                                      'stablecoin': True}],
+                     'tvl_weighted_stablecoin_apy_pct': 4.22,
+                     'best_stablecoin_pool': {'project': 'folks-finance-lending',
+                                              'symbol': 'USDC',
+                                              'tvl_usd': 1289147.0,
+                                              'apy_pct': 4.22,
+                                              'stablecoin': True},
+                     'projects': [{'project': 'folks-finance-lending',
+                                   'pools_above_min_tvl': 3,
+                                   'tvl_usd': 22902996.0,
+                                   'best_stable_apy_pct': 4.22},
+                                  {'project': 'dorkfi',
+                                   'pools_above_min_tvl': 1,
+                                   'tvl_usd': 3799401.0,
+                                   'best_stable_apy_pct': None}],
+                     'example_note': 'Discovery example trimmed: up to 3 pools per list, pool_id omitted, featured '
+                                     'stablecoin map omitted (same rows as top_stablecoins). Live responses include '
+                                     'full lists.'},
+ 'summary': 'Algorand stablecoin supply $68.4M (+3.74% 1d, +20.43% 7d, -49.14% 30d; 7d net flow $11.6M); USDC '
+            'dominance 97.92%, USDT dominance 1.23%, EUR-pegged (EURQ, EURS, EURE, EURD) dominance 0.62%, STBL '
+            'dominance 0.21%. Featured: USDC $67.0M, USDT $840.5k, EURQ $345.2k, STBL $142.3k, EURS $74.6k, WAD '
+            '$11.8k, EURE $6.3k, USDQ $1.00. 4 Algorand pools with TVL >= $1M; TVL-weighted stablecoin APY 4.22%; best '
+            'stablecoin pool folks-finance-lending USDC at 4.22% APY ($1.3M).'}
+
+_ALGORAND_BR_EXAMPLE: dict = {'as_of': '2026-12-24T12:43:00+00:00',
+ 'chain': 'Algorand',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 68408784.69,
+                   'stablecoin_change_1d_pct': 3.74,
+                   'stablecoin_change_7d_pct': 20.43,
+                   'stablecoin_change_30d_pct': -49.14,
+                   'net_flow_7d_usd': 11606887.41,
+                   'protocol_tvl_weighted_change_7d_pct': 5.58,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'algorand_chain': {'algorand_tvl_usd': 31792022.16,
+                    'global_tvl_rank': 37,
+                    'chains_ranked': 426,
+                    'all_chains_tvl_usd': 60582673305.07,
+                    'share_of_all_defi_tvl_pct': 0.052,
+                    'chains_with_positive_tvl': 273,
+                    'rank_note': None},
+ 'top_protocols': {'leader': 'Lofty',
+                   'leader_share_pct': 44.3,
+                   'top3_share_pct': 84.45,
+                   'hhi': 3029.1,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Lofty',
+                             'category': 'RWA',
+                             'algorand_tvl_usd': 101468717.52,
+                             'share_of_algorand_defi_pct': 44.3,
+                             'tvl_change_1d_pct': 0.01,
+                             'tvl_change_7d_pct': 0.01},
+                            {'protocol': 'Reti Pooling',
+                             'category': 'Staking Pool',
+                             'algorand_tvl_usd': 65103782.69,
+                             'share_of_algorand_defi_pct': 28.42,
+                             'tvl_change_1d_pct': 1.54,
+                             'tvl_change_7d_pct': 11.03},
+                            {'protocol': 'xALGO Liquid Staking',
+                             'category': 'Liquid Staking',
+                             'algorand_tvl_usd': 26857200.76,
+                             'share_of_algorand_defi_pct': 11.73,
+                             'tvl_change_1d_pct': 0.97,
+                             'tvl_change_7d_pct': 10.68},
+                            {'protocol': 'Folks Finance Lending',
+                             'category': 'Lending',
+                             'algorand_tvl_usd': 24552789.82,
+                             'share_of_algorand_defi_pct': 10.72,
+                             'tvl_change_1d_pct': 1.12,
+                             'tvl_change_7d_pct': 8.85},
+                            {'protocol': 'Tinyman',
+                             'category': 'Dexs',
+                             'algorand_tvl_usd': 5068782.56,
+                             'share_of_algorand_defi_pct': 2.21,
+                             'tvl_change_1d_pct': 0.9,
+                             'tvl_change_7d_pct': 5.6}]},
+ 'stablecoins': {'total_algorand_stablecoin_supply_usd': 68408784.69,
+                 'total_change_1d_pct': 3.74,
+                 'total_change_7d_pct': 20.43,
+                 'total_change_30d_pct': -49.14,
+                 'net_flow_7d_usd': 11606887.41,
+                 'usdc_dominance_pct': 97.92,
+                 'usdt_dominance_pct': 1.23,
+                 'eur_dominance_pct': 0.62,
+                 'stbl_dominance_pct': 0.21,
+                 'wad_dominance_pct': 0.02,
+                 'featured': {'USDC': 66988106.15,
+                              'USDT': 840492.1,
+                              'EURQ': 345160.82,
+                              'STBL': 142294.34,
+                              'EURS': 74587.11,
+                              'WAD': 11823.18,
+                              'EURE': 6319.98,
+                              'USDQ': 1.0}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 4.22,
+                'best_stablecoin_pool': {'project': 'folks-finance-lending',
+                                         'symbol': 'USDC',
+                                         'pool_meta': None,
+                                         'tvl_usd': 1289147.0,
+                                         'apy_pct': 4.22,
+                                         'apy_base_pct': 4.22,
+                                         'apy_reward_pct': 0.0,
+                                         'apy_mean_30d_pct': 4.252,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                'top_stablecoin_pools_by_apy': [{'project': 'folks-finance-lending',
+                                                 'symbol': 'USDC',
+                                                 'tvl_usd': 1289147.0,
+                                                 'apy_pct': 4.22,
+                                                 'stablecoin': True}],
+                'top_pools_by_tvl': [{'project': 'folks-finance-lending',
+                                      'symbol': 'XALGO',
+                                      'tvl_usd': 15991873.0,
+                                      'apy_pct': 0.0,
+                                      'stablecoin': False},
+                                     {'project': 'folks-finance-lending',
+                                      'symbol': 'ALGO',
+                                      'tvl_usd': 5621976.0,
+                                      'apy_pct': 1.42,
+                                      'stablecoin': False},
+                                     {'project': 'dorkfi',
+                                      'symbol': 'ALGO',
+                                      'tvl_usd': 3799401.0,
+                                      'apy_pct': 0.189,
+                                      'stablecoin': False}],
+                'largest_algorand_pools_any_tvl': [{'project': 'folks-finance-lending',
+                                                    'symbol': 'XALGO',
+                                                    'tvl_usd': 15991873.0,
+                                                    'apy_pct': 0.0,
+                                                    'stablecoin': False},
+                                                   {'project': 'folks-finance-lending',
+                                                    'symbol': 'ALGO',
+                                                    'tvl_usd': 5621976.0,
+                                                    'apy_pct': 1.42,
+                                                    'stablecoin': False},
+                                                   {'project': 'dorkfi',
+                                                    'symbol': 'ALGO',
+                                                    'tvl_usd': 3799401.0,
+                                                    'apy_pct': 0.189,
+                                                    'stablecoin': False}]},
+ 'agent_brief': 'Algorand holds $31.8M TVL, #37 among 426 chains (0.052% of all DeFi TVL). Algorand stablecoin supply '
+                'is $68.4M (+3.74% 1d, +20.43% 7d), signalling inflows; USDC dominance 97.92%, USDT dominance 1.23%, '
+                'EUR-pegged (EURQ, EURS, EURE, EURD) dominance 0.62%, STBL dominance 0.21%. Lofty leads Algorand DeFi '
+                'with 44.3% share (top-3 84.45%, HHI 3029.1, highly_concentrated). TVL-weighted Algorand stablecoin '
+                'APY is 4.22%, with folks-finance-lending USDC best at 4.22% ($1.3M TVL). Informational only; not '
+                'financial advice.',
+ 'example_note': 'Discovery example trimmed: top 3 pools per list, pool_id omitted. Live responses include full lists. '
+                 'Brief pool rows keep project, symbol, TVL, APY and stablecoin flag only; neighbouring chains '
+                 'omitted.'}
+
+ALGORAND_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/algorand-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Algorand ecosystem size and structure: live Algorand chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Algorand DeFi protocols by Algorand TVL (Lofty, Reti Pooling, "
+            "xALGO Liquid Staking, Folks Finance Lending, Tinyman, Meld Gold and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream "
+            "status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ALGORAND_NO_PARAMS,
+        "output_example": _ALGORAND_TVL_EXAMPLE,
+        "tags": ["algorand", "algo", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/algorand-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Algorand stablecoin flows and yields: live Algorand stablecoin supply breakdown (USDC, "
+            "USDT, EURQ, STBL, EURS, WAD, EURE, EURD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Algorand DeFi yield pools (TVL >= $1M plus the largest Algorand pools of any size) by TVL and top stablecoin pools "
+            "by APY, TVL-weighted stablecoin APY and per-project rollups. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ALGORAND_NO_PARAMS,
+        "output_example": _ALGORAND_YS_EXAMPLE,
+        "tags": ["algorand", "algo", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/algorand-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need an Algorand ecosystem call: structured agent brief combining the Algorand capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Algorand yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _ALGORAND_NO_PARAMS,
+        "output_example": _ALGORAND_BR_EXAMPLE,
+        "tags": ["algorand", "algo", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **LINEA_PRODUCTS, **ALGORAND_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -731,6 +1200,28 @@ async def v1_linea_ecosystem_brief() -> JSONResponse:
     return await _run_linea(linea_ecosystem_brief())
 
 
+async def _run_algorand(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/algorand-tvl-protocols")
+async def v1_algorand_tvl_protocols() -> JSONResponse:
+    return await _run_algorand(algorand_tvl_protocols())
+
+
+@app.get("/v1/algorand-yields-stablecoins")
+async def v1_algorand_yields_stablecoins() -> JSONResponse:
+    return await _run_algorand(algorand_yields_stablecoins())
+
+
+@app.get("/v1/algorand-ecosystem-brief")
+async def v1_algorand_ecosystem_brief() -> JSONResponse:
+    return await _run_algorand(algorand_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -743,6 +1234,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "linea_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in LINEA_PRODUCTS.items()},
+        "algorand_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in ALGORAND_PRODUCTS.items()},
     }
 
 
@@ -805,6 +1297,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/futures-basis?currency=BTC": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/options-flow-summary?currency=BTC": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Linea Ecosystem Intel]" for path, p in LINEA_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Algorand Ecosystem Intel]" for path, p in ALGORAND_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
