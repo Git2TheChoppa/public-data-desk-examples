@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from scanner import active_dao_votes, protocol_risk_brief, recent_hacks
+from zksynceco import zksync_ecosystem_brief, zksync_tvl_protocols, zksync_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -165,6 +166,478 @@ PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 
+# --- Milestone #41: zkSync Era Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped, featured stablecoins as supply USD) so each Bazaar
+# extension stays under PayAI's discovery size limit; the live paid responses are unchanged and return full lists.
+_ZKSYNC_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_ZKSYNC_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T09:52:31+00:00',
+ 'chain': 'zkSync Era',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'zksync_chain': {'zksync_tvl_usd': 8543126.83,
+                  'global_tvl_rank': 69,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60276006613.93,
+                  'share_of_all_defi_tvl_pct': 0.014,
+                  'chains_ranked_above': [{'chain': 'MegaETH', 'tvl_usd': 8868453.11},
+                                          {'chain': 'Soneium', 'tvl_usd': 8721744.4}],
+                  'chains_ranked_below': [{'chain': 'Ronin', 'tvl_usd': 7099741.75},
+                                          {'chain': 'Flow', 'tvl_usd': 7009036.11}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33024809196.02},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4101416114.11},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4082950261.55},
+                                  {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3983138030.31},
+                                  {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3657517097.63}]},
+ 'zksync_defi': {'zksync_defi_protocols_count': 100,
+                 'sum_zksync_defi_protocol_tvl_usd': 8673416.27,
+                 'top_protocols': [{'rank': 1,
+                                    'protocol': 'SyncSwap',
+                                    'slug': 'syncswap',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#syncswap-protocol',
+                                    'zksync_tvl_usd': 4505581.1,
+                                    'share_of_zksync_defi_pct': 51.95,
+                                    'tvl_change_1d_pct': 0.94,
+                                    'tvl_change_7d_pct': 4.91,
+                                    'overlaps_underlying': False},
+                                   {'rank': 2,
+                                    'protocol': 'Koi Finance AMM',
+                                    'slug': 'koi-finance-amm',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#koi-finance',
+                                    'zksync_tvl_usd': 905383.79,
+                                    'share_of_zksync_defi_pct': 10.44,
+                                    'tvl_change_1d_pct': 0.9,
+                                    'tvl_change_7d_pct': 5.76,
+                                    'overlaps_underlying': False},
+                                   {'rank': 3,
+                                    'protocol': 'SpaceFi zkSync',
+                                    'slug': 'spacefi-zksync',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#spacefi',
+                                    'zksync_tvl_usd': 641520.79,
+                                    'share_of_zksync_defi_pct': 7.4,
+                                    'tvl_change_1d_pct': 1.01,
+                                    'tvl_change_7d_pct': 4.35,
+                                    'overlaps_underlying': False},
+                                   {'rank': 4,
+                                    'protocol': 'zkSwap V2',
+                                    'slug': 'zkswap-v2',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#zkswap-finance',
+                                    'zksync_tvl_usd': 348827.09,
+                                    'share_of_zksync_defi_pct': 4.02,
+                                    'tvl_change_1d_pct': 1.28,
+                                    'tvl_change_7d_pct': 7.75,
+                                    'overlaps_underlying': False},
+                                   {'rank': 5,
+                                    'protocol': 'Aave V3',
+                                    'slug': 'aave-v3',
+                                    'category': 'Lending',
+                                    'parent_protocol': 'parent#aave',
+                                    'zksync_tvl_usd': 316408.77,
+                                    'share_of_zksync_defi_pct': 3.65,
+                                    'tvl_change_1d_pct': 1.44,
+                                    'tvl_change_7d_pct': 6.63,
+                                    'overlaps_underlying': False},
+                                   {'rank': 6,
+                                    'protocol': 'PancakeSwap AMM V3',
+                                    'slug': 'pancakeswap-amm-v3',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#pancakeswap',
+                                    'zksync_tvl_usd': 214360.03,
+                                    'share_of_zksync_defi_pct': 2.47,
+                                    'tvl_change_1d_pct': 16.99,
+                                    'tvl_change_7d_pct': 0.31,
+                                    'overlaps_underlying': False},
+                                   {'rank': 7,
+                                    'protocol': 'Uniswap V3',
+                                    'slug': 'uniswap-v3',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#uniswap',
+                                    'zksync_tvl_usd': 199400.44,
+                                    'share_of_zksync_defi_pct': 2.3,
+                                    'tvl_change_1d_pct': 0.74,
+                                    'tvl_change_7d_pct': 7.17,
+                                    'overlaps_underlying': False},
+                                   {'rank': 8,
+                                    'protocol': 'Venus Core Pool',
+                                    'slug': 'venus-core-pool',
+                                    'category': 'Lending',
+                                    'parent_protocol': 'parent#venus-finance',
+                                    'zksync_tvl_usd': 185904.61,
+                                    'share_of_zksync_defi_pct': 2.14,
+                                    'tvl_change_1d_pct': 8.16,
+                                    'tvl_change_7d_pct': 4.01,
+                                    'overlaps_underlying': False}],
+                 'concentration': {'hhi': 2922.0,
+                                   'hhi_label': 'highly_concentrated',
+                                   'top3_share_pct': 69.78,
+                                   'leader': 'SyncSwap',
+                                   'leader_share_pct': 51.95,
+                                   'basis': 'share of summed zkSync Era TVL across DeFi protocols (excludes CEX/Bridge '
+                                            'categories)'},
+                 'tvl_weighted_change_1d_pct': 1.43,
+                 'tvl_weighted_change_7d_pct': 4.89,
+                 'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                'momentum proxy.',
+                 'category_breakdown': [{'category': 'Dexs', 'zksync_tvl_usd': 7472929.23, 'share_pct': 86.16},
+                                        {'category': 'Lending', 'zksync_tvl_usd': 770868.95, 'share_pct': 8.89},
+                                        {'category': 'Cross Chain Bridge',
+                                         'zksync_tvl_usd': 110845.04,
+                                         'share_pct': 1.28},
+                                        {'category': 'Derivatives', 'zksync_tvl_usd': 77380.14, 'share_pct': 0.89},
+                                        {'category': 'Options', 'zksync_tvl_usd': 71277.57, 'share_pct': 0.82},
+                                        {'category': 'RWA', 'zksync_tvl_usd': 58863.16, 'share_pct': 0.68}],
+                 'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'zksync_tvl_usd': 14410646.21},
+                                      {'protocol': 'Bybit', 'category': 'CEX', 'zksync_tvl_usd': 4991816.63},
+                                      {'protocol': 'LayerZero V2',
+                                       'category': 'Bridge',
+                                       'zksync_tvl_usd': 1690966.42}]},
+ 'summary': 'zkSync Era chain TVL is $8.5M, rank #69 of 426 chains (0.014% of all-chain DeFi TVL). Top zkSync Era DeFi '
+            'protocols: SyncSwap $4.5M, Koi Finance AMM $905.4k, SpaceFi zkSync $641.5k. Top-3 share 69.78%, HHI '
+            '2922.0 (highly_concentrated); TVL-weighted protocol change +1.43% 1d / +4.89% 7d.'}
+_ZKSYNC_YS_EXAMPLE: dict = {'as_of': '2026-12-24T09:52:31+00:00',
+ 'chain': 'zkSync Era',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'zksync_stablecoins': {'total_zksync_stablecoin_supply_usd': 32463410.82,
+                        'total_change_1d_pct': 0.08,
+                        'total_change_7d_pct': 0.06,
+                        'total_change_30d_pct': -6.43,
+                        'net_flow_1d_usd': 25504.24,
+                        'net_flow_7d_usd': 17947.97,
+                        'net_flow_30d_usd': -2230920.71,
+                        'usd_pegged_supply_usd': 32131895.3,
+                        'stablecoins_tracked': 15,
+                        'zkusd_dominance_pct': 3.63,
+                        'usdc_dominance_pct': 88.32,
+                        'usdt_dominance_pct': 6.0,
+                        'dominance_note': 'Shares of total zkSync Era stablecoin supply (USD value, incl. non-USD '
+                                          'pegs). USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                          'USDT0 if listed separately. zkUSD is zkSync-native zkUSD.',
+                        'featured': {'USDC': 28672449.25,
+                                     'USDT': 1949291.9,
+                                     'ZKUSD': 1179099.48,
+                                     'DAI': 85442.88,
+                                     'USDE': 2568.43,
+                                     'FRXUSD': 0.04,
+                                     'GRAI': 18827.47},
+                        'top_stablecoins': [{'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9998589024,
+                                             'supply_usd': 28672449.25,
+                                             'share_pct': 88.32,
+                                             'change_1d_pct': 0.11,
+                                             'change_7d_pct': 0.15,
+                                             'change_30d_pct': -6.71},
+                                            {'symbol': 'USDT',
+                                             'name': 'Tether',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9989,
+                                             'supply_usd': 1949291.9,
+                                             'share_pct': 6.0,
+                                             'change_1d_pct': -0.35,
+                                             'change_7d_pct': -1.08,
+                                             'change_30d_pct': -6.47},
+                                            {'symbol': 'zkUSD',
+                                             'name': 'zkUSD Dollar',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': None,
+                                             'supply_usd': 1179099.48,
+                                             'share_pct': 3.63,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                            {'symbol': 'FPI',
+                                             'name': 'Frax Price Index',
+                                             'peg_type': 'peggedVAR',
+                                             'price_usd': 1.1515476833507083,
+                                             'supply_usd': 331515.52,
+                                             'share_pct': 1.02,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                            {'symbol': 'BUSD',
+                                             'name': 'Binance Peg BUSD',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 1.0010024609503387,
+                                             'supply_usd': 138930.33,
+                                             'share_pct': 0.43,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': -14.28}],
+                        'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'zksync_yields': {'min_pool_tvl_usd': 1000000.0,
+                   'zksync_pools_total': 8,
+                   'zksync_pools_above_min_tvl': 0,
+                   'zksync_pools_below_min_tvl': 8,
+                   'largest_zksync_pools_any_tvl': [{'project': 'zkswap-v2',
+                                                     'symbol': 'LONG-WETH',
+                                                     'pool_meta': None,
+                                                     'pool_id': '472dd466-6dd3-425d-aa76-5ccc7c59faa5',
+                                                     'tvl_usd': 141747.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_base_pct': 0.0,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 0.011,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'},
+                                                    {'project': 'zkswap-v2',
+                                                     'symbol': 'USDC.E-WETH',
+                                                     'pool_meta': None,
+                                                     'pool_id': '275cc0a1-571b-41f2-a467-ec69efbf4e47',
+                                                     'tvl_usd': 95967.0,
+                                                     'apy_pct': 2.677,
+                                                     'apy_base_pct': 2.677,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 4.048,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'},
+                                                    {'project': 'symbiosis',
+                                                     'symbol': 'USDC.E',
+                                                     'pool_meta': None,
+                                                     'pool_id': '55cef2b5-318a-4cd2-be72-17e31311c32d',
+                                                     'tvl_usd': 93405.0,
+                                                     'apy_pct': 0.931,
+                                                     'apy_base_pct': 0.931,
+                                                     'apy_reward_pct': None,
+                                                     'apy_mean_30d_pct': 0.628,
+                                                     'stablecoin': True,
+                                                     'il_risk': 'no'},
+                                                    {'project': 'zkswap-v2',
+                                                     'symbol': 'ZK-WETH',
+                                                     'pool_meta': None,
+                                                     'pool_id': '91a79cd0-dc28-4e5a-8de3-12053f80a5b7',
+                                                     'tvl_usd': 40199.0,
+                                                     'apy_pct': 13.3,
+                                                     'apy_base_pct': 13.3,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 11.974,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'},
+                                                    {'project': 'zkswap-v2',
+                                                     'symbol': 'ZF-WETH',
+                                                     'pool_meta': None,
+                                                     'pool_id': '21d42ad5-f34b-4fe6-b03d-778fcce1c549',
+                                                     'tvl_usd': 30544.0,
+                                                     'apy_pct': 0.004,
+                                                     'apy_base_pct': 0.004,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 0.005,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'}],
+                   'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                   '$1M; largest_zksync_pools_any_tvl lists the biggest zkSync Era pools regardless of '
+                                   'size.',
+                   'top_pools_by_tvl': [],
+                   'top_stablecoin_pools_by_apy': [],
+                   'tvl_weighted_stablecoin_apy_pct': None,
+                   'best_stablecoin_pool': None,
+                   'projects': []},
+ 'summary': 'zkSync Era stablecoin supply $32.5M (+0.08% 1d, +0.06% 7d, -6.43% 30d; 7d net flow $17.9k); zkUSD '
+            'dominance 3.63%, USDC dominance 88.32%, USDT dominance 6.0%. Featured: USDC $28.7M, USDT $1.9M, ZKUSD '
+            '$1.2M, DAI $85.4k, USDE $2.6k, FRXUSD $0.04, GRAI $18.8k. 0 zkSync Era pools with TVL >= $1M; '
+            'TVL-weighted stablecoin APY n/a.'}
+_ZKSYNC_BR_EXAMPLE: dict = {'as_of': '2026-12-24T09:52:31+00:00',
+ 'chain': 'zkSync Era',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 32463410.82,
+                   'stablecoin_change_1d_pct': 0.08,
+                   'stablecoin_change_7d_pct': 0.06,
+                   'stablecoin_change_30d_pct': -6.43,
+                   'net_flow_7d_usd': 17947.97,
+                   'protocol_tvl_weighted_change_7d_pct': 4.89,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'zksync_chain': {'zksync_tvl_usd': 8543126.83,
+                  'global_tvl_rank': 69,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60276006613.93,
+                  'share_of_all_defi_tvl_pct': 0.014,
+                  'chains_ranked_above': [{'chain': 'MegaETH', 'tvl_usd': 8868453.11},
+                                          {'chain': 'Soneium', 'tvl_usd': 8721744.4}],
+                  'chains_ranked_below': [{'chain': 'Ronin', 'tvl_usd': 7099741.75},
+                                          {'chain': 'Flow', 'tvl_usd': 7009036.11}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33024809196.02},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4101416114.11},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4082950261.55},
+                                  {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3983138030.31},
+                                  {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3657517097.63}]},
+ 'top_protocols': {'leader': 'SyncSwap',
+                   'leader_share_pct': 51.95,
+                   'top3_share_pct': 69.78,
+                   'hhi': 2922.0,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'SyncSwap',
+                             'category': 'Dexs',
+                             'zksync_tvl_usd': 4505581.1,
+                             'share_of_zksync_defi_pct': 51.95,
+                             'tvl_change_1d_pct': 0.94,
+                             'tvl_change_7d_pct': 4.91},
+                            {'protocol': 'Koi Finance AMM',
+                             'category': 'Dexs',
+                             'zksync_tvl_usd': 905383.79,
+                             'share_of_zksync_defi_pct': 10.44,
+                             'tvl_change_1d_pct': 0.9,
+                             'tvl_change_7d_pct': 5.76},
+                            {'protocol': 'SpaceFi zkSync',
+                             'category': 'Dexs',
+                             'zksync_tvl_usd': 641520.79,
+                             'share_of_zksync_defi_pct': 7.4,
+                             'tvl_change_1d_pct': 1.01,
+                             'tvl_change_7d_pct': 4.35},
+                            {'protocol': 'zkSwap V2',
+                             'category': 'Dexs',
+                             'zksync_tvl_usd': 348827.09,
+                             'share_of_zksync_defi_pct': 4.02,
+                             'tvl_change_1d_pct': 1.28,
+                             'tvl_change_7d_pct': 7.75},
+                            {'protocol': 'Aave V3',
+                             'category': 'Lending',
+                             'zksync_tvl_usd': 316408.77,
+                             'share_of_zksync_defi_pct': 3.65,
+                             'tvl_change_1d_pct': 1.44,
+                             'tvl_change_7d_pct': 6.63}]},
+ 'stablecoins': {'total_zksync_stablecoin_supply_usd': 32463410.82,
+                 'total_change_1d_pct': 0.08,
+                 'total_change_7d_pct': 0.06,
+                 'total_change_30d_pct': -6.43,
+                 'net_flow_7d_usd': 17947.97,
+                 'zkusd_dominance_pct': 3.63,
+                 'usdc_dominance_pct': 88.32,
+                 'usdt_dominance_pct': 6.0,
+                 'featured': {'USDC': 28672449.25,
+                              'USDT': 1949291.9,
+                              'ZKUSD': 1179099.48,
+                              'DAI': 85442.88,
+                              'USDE': 2568.43,
+                              'FRXUSD': 0.04,
+                              'GRAI': 18827.47}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_zksync_pools_any_tvl': [{'project': 'zkswap-v2',
+                                                  'symbol': 'LONG-WETH',
+                                                  'pool_meta': None,
+                                                  'pool_id': '472dd466-6dd3-425d-aa76-5ccc7c59faa5',
+                                                  'tvl_usd': 141747.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.011,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'},
+                                                 {'project': 'zkswap-v2',
+                                                  'symbol': 'USDC.E-WETH',
+                                                  'pool_meta': None,
+                                                  'pool_id': '275cc0a1-571b-41f2-a467-ec69efbf4e47',
+                                                  'tvl_usd': 95967.0,
+                                                  'apy_pct': 2.677,
+                                                  'apy_base_pct': 2.677,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 4.048,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'},
+                                                 {'project': 'symbiosis',
+                                                  'symbol': 'USDC.E',
+                                                  'pool_meta': None,
+                                                  'pool_id': '55cef2b5-318a-4cd2-be72-17e31311c32d',
+                                                  'tvl_usd': 93405.0,
+                                                  'apy_pct': 0.931,
+                                                  'apy_base_pct': 0.931,
+                                                  'apy_reward_pct': None,
+                                                  'apy_mean_30d_pct': 0.628,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'zkswap-v2',
+                                                  'symbol': 'ZK-WETH',
+                                                  'pool_meta': None,
+                                                  'pool_id': '91a79cd0-dc28-4e5a-8de3-12053f80a5b7',
+                                                  'tvl_usd': 40199.0,
+                                                  'apy_pct': 13.3,
+                                                  'apy_base_pct': 13.3,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 11.974,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'},
+                                                 {'project': 'zkswap-v2',
+                                                  'symbol': 'ZF-WETH',
+                                                  'pool_meta': None,
+                                                  'pool_id': '21d42ad5-f34b-4fe6-b03d-778fcce1c549',
+                                                  'tvl_usd': 30544.0,
+                                                  'apy_pct': 0.004,
+                                                  'apy_base_pct': 0.004,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.005,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'}]},
+ 'agent_brief': 'zkSync Era holds $8.5M TVL, #69 among 426 chains (0.014% of all DeFi TVL). zkSync Era stablecoin '
+                'supply is $32.5M (+0.08% 1d, +0.06% 7d), signalling neutral; zkUSD dominance 3.63%, USDC dominance '
+                '88.32%, USDT dominance 6.0%. SyncSwap leads zkSync Era DeFi with 51.95% share (top-3 69.78%, HHI '
+                '2922.0, highly_concentrated). No zkSync Era stablecoin pools with TVL >= $1M and positive APY are '
+                'currently listed. Informational only; not financial advice.'}
+
+
+ZKSYNC_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/zksync-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need zkSync Era ecosystem size and structure: live zkSync Era chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top zkSync Era DeFi protocols by zkSync Era TVL (SyncSwap, "
+            "Koi Finance, SpaceFi and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZKSYNC_NO_PARAMS,
+        "output_example": _ZKSYNC_TVL_EXAMPLE,
+        "tags": ["zksync", "zksync-era", "tvl", "defi", "protocols"],
+    },
+    "/v1/zksync-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need zkSync Era stablecoin flows and yields: live zkSync Era stablecoin supply breakdown (USDC, "
+            "USDT, zkUSD, DAI, BUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDC/USDT "
+            "dominance; top zkSync Era DeFi yield pools (zkSwap, Symbiosis, PancakeSwap and others; "
+            "TVL >= $1M plus the largest zkSync Era pools of any size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZKSYNC_NO_PARAMS,
+        "output_example": _ZKSYNC_YS_EXAMPLE,
+        "tags": ["zksync", "zksync-era", "stablecoins", "yields"],
+    },
+    "/v1/zksync-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a zkSync Era ecosystem call: structured agent brief combining the zkSync Era capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDC/USDT dominance, and top zkSync Era yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _ZKSYNC_NO_PARAMS,
+        "output_example": _ZKSYNC_BR_EXAMPLE,
+        "tags": ["zksync", "zksync-era", "ecosystem", "brief"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **ZKSYNC_PRODUCTS}
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -192,7 +665,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -253,6 +726,28 @@ async def v1_protocol_risk_brief(
     return await _guard(protocol_risk_brief(protocol))
 
 
+async def _run_zksync(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/zksync-tvl-protocols")
+async def v1_zksync_tvl_protocols() -> JSONResponse:
+    return await _run_zksync(zksync_tvl_protocols())
+
+
+@app.get("/v1/zksync-yields-stablecoins")
+async def v1_zksync_yields_stablecoins() -> JSONResponse:
+    return await _run_zksync(zksync_yields_stablecoins())
+
+
+@app.get("/v1/zksync-ecosystem-brief")
+async def v1_zksync_ecosystem_brief() -> JSONResponse:
+    return await _run_zksync(zksync_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -264,6 +759,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "zksync_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in ZKSYNC_PRODUCTS.items()},
     }
 
 
@@ -290,7 +786,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -298,7 +794,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -325,6 +821,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/recent-hacks": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/active-dao-votes": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/protocol-risk-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [zkSync Era Ecosystem Intel]" for path, p in ZKSYNC_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
