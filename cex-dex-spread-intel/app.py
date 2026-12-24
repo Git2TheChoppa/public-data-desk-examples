@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from soneiumeco import soneium_ecosystem_brief, soneium_tvl_protocols, soneium_yields_stablecoins
 from polyeco import polygon_ecosystem_brief, polygon_tvl_protocols, polygon_yields_stablecoins
 from scanner import cex_dex_spreads, cross_cex_arb, execution_venue_brief
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
@@ -958,7 +959,320 @@ POLY_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **POLY_PRODUCTS}
+# --- Milestone #61: Soneium Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, verbose note fields
+# omitted) to stay well under PayAI's 5KB output.example limit; live responses return the full lists and fields.
+# DefiLlama yields /pools currently lists no Soneium pools, so yield lists are empty with a data_note.
+_SONEIUM_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_SONEIUM_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T14:03:11+00:00',
+ 'chain': 'Soneium',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'soneium_chain': {'soneium_tvl_usd': 8730616.8,
+                   'global_tvl_rank': 68,
+                   'chains_ranked': 426,
+                   'all_chains_tvl_usd': 60673465923.3,
+                   'share_of_all_defi_tvl_pct': 0.014,
+                   'chains_ranked_above': [{'chain': 'Kava', 'tvl_usd': 8943615.26},
+                                           {'chain': 'MegaETH', 'tvl_usd': 8870243.12}],
+                   'chains_ranked_below': [{'chain': 'ZKsync Era', 'tvl_usd': 8595395.17},
+                                           {'chain': 'Ronin', 'tvl_usd': 7152851.56}],
+                   'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33238044453.54},
+                                   {'rank': 2, 'chain': 'Base', 'tvl_usd': 4161811830.91},
+                                   {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108479564.33}],
+                   'chains_with_positive_tvl': 275,
+                   'rank_note': None,
+                   'chain_key_note': 'DefiLlama chain key "Soneium"; verified live on DefiLlama /v2/chains, protocols '
+                                     'and stablecoins (yields /pools lists no Soneium pools).'},
+ 'soneium_defi': {'soneium_defi_protocols_count': 31,
+                  'soneium_protocols_listed_by_defillama': 37,
+                  'data_note': None,
+                  'sum_soneium_defi_protocol_tvl_usd': 9673349.06,
+                  'top_protocols': [{'rank': 1,
+                                     'protocol': 'Startale USD',
+                                     'category': 'Stablecoin Wrapper',
+                                     'soneium_tvl_usd': 4420147.1,
+                                     'share_of_soneium_defi_pct': 45.69,
+                                     'tvl_change_1d_pct': 0.01,
+                                     'tvl_change_7d_pct': -2.94,
+                                     'overlaps_underlying': False},
+                                    {'rank': 2,
+                                     'protocol': 'Uniswap V4',
+                                     'category': 'Dexs',
+                                     'soneium_tvl_usd': 2366573.67,
+                                     'share_of_soneium_defi_pct': 24.46,
+                                     'tvl_change_1d_pct': 3.42,
+                                     'tvl_change_7d_pct': 5.3,
+                                     'overlaps_underlying': False},
+                                    {'rank': 3,
+                                     'protocol': 'Startale Earn',
+                                     'category': 'Yield',
+                                     'soneium_tvl_usd': 849298.31,
+                                     'share_of_soneium_defi_pct': 8.78,
+                                     'tvl_change_1d_pct': -1.03,
+                                     'tvl_change_7d_pct': -3.29,
+                                     'overlaps_underlying': False},
+                                    {'rank': 4,
+                                     'protocol': 'ipUSD',
+                                     'category': 'Stablecoin Wrapper',
+                                     'soneium_tvl_usd': 750738.35,
+                                     'share_of_soneium_defi_pct': 7.76,
+                                     'tvl_change_1d_pct': 0.09,
+                                     'tvl_change_7d_pct': -16.44,
+                                     'overlaps_underlying': False},
+                                    {'rank': 5,
+                                     'protocol': 'Kyo Finance',
+                                     'category': 'Dexs',
+                                     'soneium_tvl_usd': 293865.82,
+                                     'share_of_soneium_defi_pct': 3.04,
+                                     'tvl_change_1d_pct': 0.62,
+                                     'tvl_change_7d_pct': -0.02,
+                                     'overlaps_underlying': False}],
+                  'concentration': {'hhi': 2851.7,
+                                    'hhi_label': 'highly_concentrated',
+                                    'top3_share_pct': 78.94,
+                                    'leader': 'Startale USD',
+                                    'leader_share_pct': 45.69,
+                                    'basis': 'share of summed Soneium TVL across DeFi protocols (excludes CEX/Bridge '
+                                             'categories)'},
+                  'tvl_weighted_change_1d_pct': 0.63,
+                  'tvl_weighted_change_7d_pct': -1.74,
+                  'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                 'momentum proxy.',
+                  'category_breakdown': [{'category': 'Stablecoin Wrapper',
+                                          'soneium_tvl_usd': 5170885.44,
+                                          'share_pct': 53.45},
+                                         {'category': 'Dexs', 'soneium_tvl_usd': 2845351.82, 'share_pct': 29.41},
+                                         {'category': 'Yield', 'soneium_tvl_usd': 849298.31, 'share_pct': 8.78},
+                                         {'category': 'Lending', 'soneium_tvl_usd': 417963.71, 'share_pct': 4.32}],
+                  'non_defi_context': [{'protocol': 'LayerZero V2',
+                                        'category': 'Bridge',
+                                        'soneium_tvl_usd': 275843.06}]},
+ 'summary': 'Soneium chain TVL is $8.7M, rank #68 of 426 chains (0.014% of all-chain DeFi TVL). Top Soneium DeFi '
+            'protocols: Startale USD $4.4M, Uniswap V4 $2.4M, Startale Earn $849.3k. Top-3 share 78.94%, HHI 2851.7 '
+            '(highly_concentrated); TVL-weighted protocol change +0.63% 1d / -1.74% 7d.'}
+
+_SONEIUM_YS_EXAMPLE: dict = {'as_of': '2026-12-24T14:03:12+00:00',
+ 'chain': 'Soneium',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'soneium_stablecoins': {'total_soneium_stablecoin_supply_usd': 6124767.69,
+                         'total_change_1d_pct': -2.34,
+                         'total_change_7d_pct': -4.28,
+                         'total_change_30d_pct': -11.12,
+                         'net_flow_1d_usd': -147069.83,
+                         'net_flow_7d_usd': -274148.48,
+                         'net_flow_30d_usd': -766421.62,
+                         'usd_pegged_supply_usd': 6124767.69,
+                         'stablecoins_tracked': 4,
+                         'usde_dominance_pct': 0.0,
+                         'usdc_dominance_pct': 25.99,
+                         'usdt_dominance_pct': 1.64,
+                         'dai_dominance_pct': 0.0,
+                         'frax_dominance_pct': 0.0,
+                         'usdg_dominance_pct': 0.0,
+                         'pyusd_dominance_pct': 0.0,
+                         'soneium_stablecoins_listed_by_defillama': 4,
+                         'featured': {'USDSC': {'symbol': 'USDSC',
+                                                'supply_usd': 4432603.52,
+                                                'share_pct': 72.37,
+                                                'change_7d_pct': -2.94},
+                                      'USDC': {'symbol': 'USDC',
+                                               'supply_usd': 1591732.62,
+                                               'share_pct': 25.99,
+                                               'change_7d_pct': -7.98},
+                                      'USDT': {'symbol': 'USDT',
+                                               'supply_usd': 100420.16,
+                                               'share_pct': 1.64,
+                                               'change_7d_pct': -1.84}},
+                         'unpriced_stablecoins': [],
+                         'no_price_stablecoins': [],
+                         'depegged_stablecoins': [{'symbol': 'USR',
+                                                   'price_usd': 0.034802180492947976,
+                                                   'supply_usd_at_peg': 11.39}],
+                         'priced_stablecoin_supply_usd': 6124767.69,
+                         'top_stablecoins': [{'symbol': 'USDSC',
+                                              'price_usd': 1.0028257371066762,
+                                              'supply_usd': 4432603.52,
+                                              'share_pct': 72.37,
+                                              'change_1d_pct': -3.2,
+                                              'change_7d_pct': -2.94,
+                                              'change_30d_pct': 2.97},
+                                             {'symbol': 'USDC',
+                                              'price_usd': 0.9997691759999998,
+                                              'supply_usd': 1591732.62,
+                                              'share_pct': 25.99,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': -7.98,
+                                              'change_30d_pct': -35.92},
+                                             {'symbol': 'USDT',
+                                              'price_usd': 0.99898,
+                                              'supply_usd': 100420.16,
+                                              'share_pct': 1.64,
+                                              'change_1d_pct': -0.33,
+                                              'change_7d_pct': -1.84,
+                                              'change_30d_pct': -2.06},
+                                             {'symbol': 'USR',
+                                              'price_usd': 0.034802180492947976,
+                                              'supply_usd': 11.39,
+                                              'share_pct': 0.0,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': 0.0,
+                                              'change_30d_pct': 35.08}],
+                         'usdsc_dominance_pct': 72.37},
+ 'soneium_yields': {'min_pool_tvl_usd': 1000000.0,
+                    'soneium_pools_total': 0,
+                    'soneium_pools_above_min_tvl': 0,
+                    'soneium_pools_below_min_tvl': 0,
+                    'data_note': "DefiLlama yields currently lists no Soneium pools (chain 'Soneium' is absent from "
+                                 '/pools, which covers 102 chains), so pool rankings and the TVL-weighted stablecoin '
+                                 'APY are empty.',
+                    'below_min_tvl_note': None,
+                    'largest_soneium_pools_any_tvl': [],
+                    'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                    '$1M; largest_soneium_pools_any_tvl lists the biggest Soneium pools regardless of '
+                                    'size.',
+                    'top_pools_by_tvl': [],
+                    'top_stablecoin_pools_by_apy': [],
+                    'tvl_weighted_stablecoin_apy_pct': None,
+                    'best_stablecoin_pool': None,
+                    'projects': []},
+ 'summary': 'Soneium stablecoin supply $6.1M (-2.34% 1d, -4.28% 7d, -11.12% 30d; 7d net flow $-274.1k); USDC dominance '
+            '25.99%, USDT dominance 1.64%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDSC $4.4M, USDC $1.6M, '
+            "USDT $100.4k. DefiLlama yields currently lists no Soneium pools (chain 'Soneium' is absent from /pools, "
+            'which covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are empty.'}
+
+_SONEIUM_BR_EXAMPLE: dict = {'as_of': '2026-12-24T14:03:12+00:00',
+ 'chain': 'Soneium',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 6124767.69,
+                   'stablecoin_change_1d_pct': -2.34,
+                   'stablecoin_change_7d_pct': -4.28,
+                   'stablecoin_change_30d_pct': -11.12,
+                   'net_flow_7d_usd': -274148.48,
+                   'protocol_tvl_weighted_change_7d_pct': -1.74,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'soneium_chain': {'soneium_tvl_usd': 8730616.8,
+                   'global_tvl_rank': 68,
+                   'chains_ranked': 426,
+                   'all_chains_tvl_usd': 60673465923.3,
+                   'share_of_all_defi_tvl_pct': 0.014,
+                   'chains_ranked_above': [{'chain': 'Kava', 'tvl_usd': 8943615.26},
+                                           {'chain': 'MegaETH', 'tvl_usd': 8870243.12}],
+                   'chains_ranked_below': [{'chain': 'ZKsync Era', 'tvl_usd': 8595395.17},
+                                           {'chain': 'Ronin', 'tvl_usd': 7152851.56}],
+                   'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33238044453.54},
+                                   {'rank': 2, 'chain': 'Base', 'tvl_usd': 4161811830.91},
+                                   {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108479564.33}],
+                   'chains_with_positive_tvl': 275,
+                   'rank_note': None,
+                   'chain_key_note': 'DefiLlama chain key "Soneium"; verified live on DefiLlama /v2/chains, protocols '
+                                     'and stablecoins (yields /pools lists no Soneium pools).'},
+ 'top_protocols': {'leader': 'Startale USD',
+                   'leader_share_pct': 45.69,
+                   'top3_share_pct': 78.94,
+                   'hhi': 2851.7,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Startale USD',
+                             'category': 'Stablecoin Wrapper',
+                             'soneium_tvl_usd': 4420147.1,
+                             'share_of_soneium_defi_pct': 45.69,
+                             'tvl_change_1d_pct': 0.01,
+                             'tvl_change_7d_pct': -2.94},
+                            {'protocol': 'Uniswap V4',
+                             'category': 'Dexs',
+                             'soneium_tvl_usd': 2366573.67,
+                             'share_of_soneium_defi_pct': 24.46,
+                             'tvl_change_1d_pct': 3.42,
+                             'tvl_change_7d_pct': 5.3},
+                            {'protocol': 'Startale Earn',
+                             'category': 'Yield',
+                             'soneium_tvl_usd': 849298.31,
+                             'share_of_soneium_defi_pct': 8.78,
+                             'tvl_change_1d_pct': -1.03,
+                             'tvl_change_7d_pct': -3.29}]},
+ 'stablecoins': {'total_soneium_stablecoin_supply_usd': 6124767.69,
+                 'total_change_1d_pct': -2.34,
+                 'total_change_7d_pct': -4.28,
+                 'total_change_30d_pct': -11.12,
+                 'net_flow_7d_usd': -274148.48,
+                 'usdsc_dominance_pct': 72.37,
+                 'usdc_dominance_pct': 25.99,
+                 'usdt_dominance_pct': 1.64,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDSC': 4432603.52, 'USDC': 1591732.62, 'USDT': 100420.16},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_soneium_pools_any_tvl': []},
+ 'agent_brief': 'Soneium holds $8.7M TVL, #68 among 426 chains (0.014% of all DeFi TVL). Soneium stablecoin supply is '
+                '$6.1M (-2.34% 1d, -4.28% 7d), signalling outflows; USDSC (Startale USD) dominance 72.37%, USDC '
+                'dominance 25.99%, USDT dominance 1.64%. Startale USD leads Soneium DeFi with 45.69% share (top-3 '
+                '78.94%, HHI 2851.7, highly_concentrated). DefiLlama yields currently lists no Soneium pools (chain '
+                "'Soneium' is absent from /pools, which covers 102 chains), so pool rankings and the TVL-weighted "
+                'stablecoin APY are empty. Informational only; not financial advice.'}
+
+SONEIUM_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/soneium-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Soneium ecosystem size and structure: live Soneium chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Soneium DeFi protocols by Soneium TVL (Startale USD, Uniswap V4, "
+            "Startale Earn, ipUSD, Kyo Finance and others) with category, 1d/7d growth and share; protocol concentration "
+            "(HHI + top-3 share) and category breakdown. DefiLlama chain key 'Soneium' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _SONEIUM_NO_PARAMS,
+        "output_example": _SONEIUM_TVL_EXAMPLE,
+        "tags": ["soneium", "sony-l2", "superchain", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/soneium-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Soneium stablecoin flows and yields: live Soneium stablecoin supply breakdown (USDSC, "
+            "USDC, USDT, USR) with total supply, 1d/7d/30d change, 1d/7d/30d net flows "
+            "and USDSC/USDC/USDT dominance; top Soneium DeFi yield pools (TVL >= $1M plus largest_soneium_pools_any_tvl) by "
+            "TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups (empty with a "
+            "data_note while DefiLlama lists no Soneium pools), with data-quality flags for unpriced or depegged "
+            "stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _SONEIUM_NO_PARAMS,
+        "output_example": _SONEIUM_YS_EXAMPLE,
+        "tags": ["soneium", "stablecoins", "yields", "apy", "usdsc"],
+    },
+    "/v1/soneium-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Soneium ecosystem call: structured agent brief combining the Soneium capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Soneium yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _SONEIUM_NO_PARAMS,
+        "output_example": _SONEIUM_BR_EXAMPLE,
+        "tags": ["soneium", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **POLY_PRODUCTS, **SONEIUM_PRODUCTS}
 
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
@@ -1072,6 +1386,28 @@ async def v1_polygon_ecosystem_brief() -> JSONResponse:
     return await _run_poly(polygon_ecosystem_brief())
 
 
+
+async def _run_soneium(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/soneium-tvl-protocols")
+async def v1_soneium_tvl_protocols() -> JSONResponse:
+    return await _run_soneium(soneium_tvl_protocols())
+
+
+@app.get("/v1/soneium-yields-stablecoins")
+async def v1_soneium_yields_stablecoins() -> JSONResponse:
+    return await _run_soneium(soneium_yields_stablecoins())
+
+
+@app.get("/v1/soneium-ecosystem-brief")
+async def v1_soneium_ecosystem_brief() -> JSONResponse:
+    return await _run_soneium(soneium_ecosystem_brief())
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1084,6 +1420,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "polygon_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in POLY_PRODUCTS.items()},
+        "soneium_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in SONEIUM_PRODUCTS.items()},
     }
 
 
@@ -1146,6 +1483,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/cross-cex-arb": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/execution-venue-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Polygon Ecosystem Intel]" for path, p in POLY_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Soneium Ecosystem Intel]" for path, p in SONEIUM_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
