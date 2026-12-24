@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from sentiment import market_regime_brief, sector_rotation, sentiment_dominance
+from worldchaineco import worldchain_ecosystem_brief, worldchain_tvl_protocols, worldchain_yields_stablecoins
 from aptoseco import aptos_ecosystem_brief, aptos_tvl_protocols, aptos_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -986,7 +987,351 @@ APTOS_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
+# --- Milestone #62: World Chain Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, verbose note fields
+# omitted) to stay well under PayAI's 5KB output.example limit; live responses return the full lists and fields.
+# DefiLlama yields /pools currently lists only 1 World Chain pool (below $1M TVL), so it appears in
+# largest_worldchain_pools_any_tvl.
+_WORLDCHAIN_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_WORLDCHAIN_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T14:09:27+00:00',
+ 'chain': 'World Chain',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'worldchain_chain': {'worldchain_tvl_usd': 23522522.89,
+                      'global_tvl_rank': 46,
+                      'chains_ranked': 426,
+                      'all_chains_tvl_usd': 60673465923.3,
+                      'share_of_all_defi_tvl_pct': 0.039,
+                      'chains_ranked_above': [{'chain': 'XRPL', 'tvl_usd': 25427639.21},
+                                              {'chain': 'THORChain', 'tvl_usd': 25332827.22}],
+                      'chains_ranked_below': [{'chain': 'BOT Chain', 'tvl_usd': 23055703.01},
+                                              {'chain': 'Katana', 'tvl_usd': 20467441.18}],
+                      'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33238044453.54},
+                                      {'rank': 2, 'chain': 'Base', 'tvl_usd': 4161811830.91},
+                                      {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108479564.33}],
+                      'chains_with_positive_tvl': 275,
+                      'rank_note': None,
+                      'chain_key_note': 'DefiLlama chain key "World Chain"; verified live on DefiLlama /v2/chains, '
+                                        'protocols and stablecoins (and yields /pools lists World Chain pools).'},
+ 'worldchain_defi': {'worldchain_defi_protocols_count': 18,
+                     'worldchain_protocols_listed_by_defillama': 30,
+                     'data_note': None,
+                     'sum_worldchain_defi_protocol_tvl_usd': 40930764.53,
+                     'top_protocols': [{'rank': 1,
+                                        'protocol': 'Morpho Blue',
+                                        'category': 'Lending',
+                                        'worldchain_tvl_usd': 22177465.45,
+                                        'share_of_worldchain_defi_pct': 54.18,
+                                        'tvl_change_1d_pct': 1.27,
+                                        'tvl_change_7d_pct': 3.62,
+                                        'overlaps_underlying': False},
+                                       {'rank': 2,
+                                        'protocol': 'Re7 Labs',
+                                        'category': 'Risk Curators',
+                                        'worldchain_tvl_usd': 17361636.72,
+                                        'share_of_worldchain_defi_pct': 42.42,
+                                        'tvl_change_1d_pct': 4.11,
+                                        'tvl_change_7d_pct': 22.0,
+                                        'overlaps_underlying': True},
+                                       {'rank': 3,
+                                        'protocol': 'Uniswap V3',
+                                        'category': 'Dexs',
+                                        'worldchain_tvl_usd': 644976.71,
+                                        'share_of_worldchain_defi_pct': 1.58,
+                                        'tvl_change_1d_pct': 2.04,
+                                        'tvl_change_7d_pct': 6.83,
+                                        'overlaps_underlying': False},
+                                       {'rank': 4,
+                                        'protocol': 'Uniswap V4',
+                                        'category': 'Dexs',
+                                        'worldchain_tvl_usd': 377056.34,
+                                        'share_of_worldchain_defi_pct': 0.92,
+                                        'tvl_change_1d_pct': 3.42,
+                                        'tvl_change_7d_pct': 5.3,
+                                        'overlaps_underlying': False},
+                                       {'rank': 5,
+                                        'protocol': 'Uniswap V2',
+                                        'category': 'Dexs',
+                                        'worldchain_tvl_usd': 210384.6,
+                                        'share_of_worldchain_defi_pct': 0.51,
+                                        'tvl_change_1d_pct': 2.83,
+                                        'tvl_change_7d_pct': 8.43,
+                                        'overlaps_underlying': False}],
+                     'concentration': {'hhi': 4738.6,
+                                       'hhi_label': 'highly_concentrated',
+                                       'top3_share_pct': 98.18,
+                                       'leader': 'Morpho Blue',
+                                       'leader_share_pct': 54.18,
+                                       'basis': 'share of summed World Chain TVL across DeFi protocols (excludes '
+                                                'CEX/Bridge categories)'},
+                     'tvl_weighted_change_1d_pct': 2.51,
+                     'tvl_weighted_change_7d_pct': 11.5,
+                     'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                    'momentum proxy.',
+                     'category_breakdown': [{'category': 'Lending',
+                                             'worldchain_tvl_usd': 22288026.68,
+                                             'share_pct': 54.45},
+                                            {'category': 'Risk Curators',
+                                             'worldchain_tvl_usd': 17361636.72,
+                                             'share_pct': 42.42},
+                                            {'category': 'Dexs', 'worldchain_tvl_usd': 1232445.05, 'share_pct': 3.01},
+                                            {'category': 'Yield Lottery',
+                                             'worldchain_tvl_usd': 46055.89,
+                                             'share_pct': 0.11}],
+                     'non_defi_context': [{'protocol': 'Binance CEX',
+                                           'category': 'CEX',
+                                           'worldchain_tvl_usd': 76686256.29},
+                                          {'protocol': 'Gate', 'category': 'CEX', 'worldchain_tvl_usd': 3212646.63},
+                                          {'protocol': 'CCIP', 'category': 'Bridge', 'worldchain_tvl_usd': 628989.82}]},
+ 'summary': 'World Chain chain TVL is $23.5M, rank #46 of 426 chains (0.039% of all-chain DeFi TVL). Top World Chain '
+            'DeFi protocols: Morpho Blue $22.2M, Re7 Labs $17.4M, Uniswap V3 $645.0k. Top-3 share 98.18%, HHI 4738.6 '
+            '(highly_concentrated); TVL-weighted protocol change +2.51% 1d / +11.50% 7d.'}
+
+_WORLDCHAIN_YS_EXAMPLE: dict = {'as_of': '2026-12-24T14:09:27+00:00',
+ 'chain': 'World Chain',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'worldchain_stablecoins': {'total_worldchain_stablecoin_supply_usd': 15842847.15,
+                            'total_change_1d_pct': 0.8,
+                            'total_change_7d_pct': 3.93,
+                            'total_change_30d_pct': -3.39,
+                            'net_flow_1d_usd': 126323.12,
+                            'net_flow_7d_usd': 599346.29,
+                            'net_flow_30d_usd': -555947.77,
+                            'usd_pegged_supply_usd': 15324771.37,
+                            'stablecoins_tracked': 11,
+                            'usde_dominance_pct': 0.0,
+                            'usdc_dominance_pct': 96.73,
+                            'usdt_dominance_pct': 0.0,
+                            'dai_dominance_pct': 0.0,
+                            'frax_dominance_pct': 0.0,
+                            'usdg_dominance_pct': 0.0,
+                            'pyusd_dominance_pct': 0.0,
+                            'usdsc_dominance_pct': 0.0,
+                            'worldchain_stablecoins_listed_by_defillama': 11,
+                            'featured': {'USDC': {'symbol': 'USDC',
+                                                  'supply_usd': 15324750.27,
+                                                  'share_pct': 96.73,
+                                                  'change_7d_pct': 4.02},
+                                         'FRXUSD': {'symbol': 'FRXUSD',
+                                                    'supply_usd': 5.0,
+                                                    'share_pct': 0.0,
+                                                    'change_7d_pct': 0.0}},
+                            'unpriced_stablecoins': [],
+                            'no_price_stablecoins': [],
+                            'depegged_stablecoins': [],
+                            'priced_stablecoin_supply_usd': 15842847.15,
+                            'top_stablecoins': [{'symbol': 'USDC',
+                                                 'supply_usd': 15324750.27,
+                                                 'share_pct': 96.73,
+                                                 'change_1d_pct': 0.83,
+                                                 'change_7d_pct': 4.02,
+                                                 'change_30d_pct': -3.55},
+                                                {'symbol': 'EURC',
+                                                 'supply_usd': 486386.93,
+                                                 'share_pct': 3.07,
+                                                 'change_1d_pct': 0.0,
+                                                 'change_7d_pct': 1.34,
+                                                 'change_30d_pct': 1.83},
+                                                {'symbol': 'WBRL',
+                                                 'supply_usd': 19246.74,
+                                                 'share_pct': 0.12,
+                                                 'change_1d_pct': 0.0,
+                                                 'change_7d_pct': -1.96,
+                                                 'change_30d_pct': -6.92},
+                                                {'symbol': 'WPEN',
+                                                 'supply_usd': 8587.87,
+                                                 'share_pct': 0.05,
+                                                 'change_1d_pct': -0.96,
+                                                 'change_7d_pct': -0.96,
+                                                 'change_30d_pct': -0.96},
+                                                {'symbol': 'WMXN',
+                                                 'supply_usd': 3635.94,
+                                                 'share_pct': 0.02,
+                                                 'change_1d_pct': 0.0,
+                                                 'change_7d_pct': 15.24,
+                                                 'change_30d_pct': 37.1},
+                                                {'symbol': 'WARS',
+                                                 'supply_usd': 125.04,
+                                                 'share_pct': 0.0,
+                                                 'change_1d_pct': -0.1,
+                                                 'change_7d_pct': 3.07,
+                                                 'change_30d_pct': -4.58}]},
+ 'worldchain_yields': {'min_pool_tvl_usd': 1000000.0,
+                       'worldchain_pools_total': 1,
+                       'worldchain_pools_above_min_tvl': 0,
+                       'worldchain_pools_below_min_tvl': 1,
+                       'data_note': None,
+                       'below_min_tvl_note': 'None of the 1 World Chain pools listed by DefiLlama currently has TVL >= '
+                                             '$1M, so top_pools_by_tvl / top_stablecoin_pools_by_apy / projects are '
+                                             'empty; see largest_worldchain_pools_any_tvl.',
+                       'largest_worldchain_pools_any_tvl': [{'project': 'credit',
+                                                             'symbol': 'USDC',
+                                                             'pool_meta': '$3M supply cap',
+                                                             'pool_id': '4e7f136a-7d70-4004-a35b-2ab022fd674a',
+                                                             'tvl_usd': 68773.0,
+                                                             'apy_pct': 36.793,
+                                                             'apy_base_pct': 36.793,
+                                                             'apy_reward_pct': None,
+                                                             'apy_mean_30d_pct': 36.377,
+                                                             'stablecoin': True,
+                                                             'il_risk': 'no'}],
+                       'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL '
+                                       '>= $1M; largest_worldchain_pools_any_tvl lists the biggest World Chain pools '
+                                       'regardless of size.',
+                       'top_pools_by_tvl': [],
+                       'top_stablecoin_pools_by_apy': [],
+                       'tvl_weighted_stablecoin_apy_pct': None,
+                       'best_stablecoin_pool': None,
+                       'projects': []},
+ 'summary': 'World Chain stablecoin supply $15.8M (+0.80% 1d, +3.93% 7d, -3.39% 30d; 7d net flow $599.3k); USDC '
+            'dominance 96.73%, USDT dominance 0.0%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDC $15.3M, '
+            'FRXUSD $5.00. 0 World Chain pools with TVL >= $1M; TVL-weighted stablecoin APY n/a. None of the 1 World '
+            'Chain pools listed by DefiLlama currently has TVL >= $1M, so top_pools_by_tvl / '
+            'top_stablecoin_pools_by_apy / projects are empty; see largest_worldchain_pools_any_tvl. Largest: credit '
+            'USDC $68.8k TVL, 36.793% APY.'}
+
+_WORLDCHAIN_BR_EXAMPLE: dict = {'as_of': '2026-12-24T14:09:27+00:00',
+ 'chain': 'World Chain',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 15842847.15,
+                   'stablecoin_change_1d_pct': 0.8,
+                   'stablecoin_change_7d_pct': 3.93,
+                   'stablecoin_change_30d_pct': -3.39,
+                   'net_flow_7d_usd': 599346.29,
+                   'protocol_tvl_weighted_change_7d_pct': 11.5,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'worldchain_chain': {'worldchain_tvl_usd': 23522522.89,
+                      'global_tvl_rank': 46,
+                      'chains_ranked': 426,
+                      'all_chains_tvl_usd': 60673465923.3,
+                      'share_of_all_defi_tvl_pct': 0.039,
+                      'chains_ranked_above': [{'chain': 'XRPL', 'tvl_usd': 25427639.21},
+                                              {'chain': 'THORChain', 'tvl_usd': 25332827.22}],
+                      'chains_ranked_below': [{'chain': 'BOT Chain', 'tvl_usd': 23055703.01},
+                                              {'chain': 'Katana', 'tvl_usd': 20467441.18}],
+                      'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33238044453.54},
+                                      {'rank': 2, 'chain': 'Base', 'tvl_usd': 4161811830.91},
+                                      {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108479564.33}],
+                      'chains_with_positive_tvl': 275,
+                      'rank_note': None,
+                      'chain_key_note': 'DefiLlama chain key "World Chain"; verified live on DefiLlama /v2/chains, '
+                                        'protocols and stablecoins (and yields /pools lists World Chain pools).'},
+ 'top_protocols': {'leader': 'Morpho Blue',
+                   'leader_share_pct': 54.18,
+                   'top3_share_pct': 98.18,
+                   'hhi': 4738.6,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Morpho Blue',
+                             'category': 'Lending',
+                             'worldchain_tvl_usd': 22177465.45,
+                             'share_of_worldchain_defi_pct': 54.18,
+                             'tvl_change_1d_pct': 1.27,
+                             'tvl_change_7d_pct': 3.62},
+                            {'protocol': 'Re7 Labs',
+                             'category': 'Risk Curators',
+                             'worldchain_tvl_usd': 17361636.72,
+                             'share_of_worldchain_defi_pct': 42.42,
+                             'tvl_change_1d_pct': 4.11,
+                             'tvl_change_7d_pct': 22.0},
+                            {'protocol': 'Uniswap V3',
+                             'category': 'Dexs',
+                             'worldchain_tvl_usd': 644976.71,
+                             'share_of_worldchain_defi_pct': 1.58,
+                             'tvl_change_1d_pct': 2.04,
+                             'tvl_change_7d_pct': 6.83}]},
+ 'stablecoins': {'total_worldchain_stablecoin_supply_usd': 15842847.15,
+                 'total_change_1d_pct': 0.8,
+                 'total_change_7d_pct': 3.93,
+                 'total_change_30d_pct': -3.39,
+                 'net_flow_7d_usd': 599346.29,
+                 'usdsc_dominance_pct': 0.0,
+                 'usdc_dominance_pct': 96.73,
+                 'usdt_dominance_pct': 0.0,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDC': 15324750.27, 'FRXUSD': 5.0},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_worldchain_pools_any_tvl': [{'project': 'credit',
+                                                      'symbol': 'USDC',
+                                                      'pool_meta': '$3M supply cap',
+                                                      'pool_id': '4e7f136a-7d70-4004-a35b-2ab022fd674a',
+                                                      'tvl_usd': 68773.0,
+                                                      'apy_pct': 36.793,
+                                                      'apy_base_pct': 36.793,
+                                                      'apy_reward_pct': None,
+                                                      'apy_mean_30d_pct': 36.377,
+                                                      'stablecoin': True,
+                                                      'il_risk': 'no'}]},
+ 'agent_brief': 'World Chain holds $23.5M TVL, #46 among 426 chains (0.039% of all DeFi TVL). World Chain stablecoin '
+                'supply is $15.8M (+0.80% 1d, +3.93% 7d), signalling inflows; USDSC (Startale USD) dominance 0.0%, '
+                'USDC dominance 96.73%, USDT dominance 0.0%. Morpho Blue leads World Chain DeFi with 54.18% share '
+                '(top-3 98.18%, HHI 4738.6, highly_concentrated). No World Chain stablecoin pools with TVL >= $1M and '
+                'positive APY are currently listed. Informational only; not financial advice.'}
+
+WORLDCHAIN_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/worldchain-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need World Chain ecosystem size and structure: live World Chain chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top World Chain DeFi protocols by World Chain TVL (Morpho Blue, Re7 Labs, "
+            "Uniswap V3/V4/V2, Credit and others) with category, 1d/7d growth and share; protocol concentration "
+            "(HHI + top-3 share) and category breakdown. DefiLlama chain key 'World Chain' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _WORLDCHAIN_NO_PARAMS,
+        "output_example": _WORLDCHAIN_TVL_EXAMPLE,
+        "tags": ["world-chain", "worldcoin", "optimism-superchain", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/worldchain-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need World Chain stablecoin flows and yields: live World Chain stablecoin supply breakdown (USDC, "
+            "EURC, WBRL and other local-currency stables) with total supply, 1d/7d/30d change, 1d/7d/30d net flows "
+            "and USDC/USDT dominance; top World Chain DeFi yield pools (TVL >= $1M plus largest_worldchain_pools_any_tvl) by "
+            "TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for unpriced or depegged "
+            "stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _WORLDCHAIN_NO_PARAMS,
+        "output_example": _WORLDCHAIN_YS_EXAMPLE,
+        "tags": ["world-chain", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/worldchain-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a World Chain ecosystem call: structured agent brief combining the World Chain capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top World Chain yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _WORLDCHAIN_NO_PARAMS,
+        "output_example": _WORLDCHAIN_BR_EXAMPLE,
+        "tags": ["world-chain", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
 ALL_PRODUCTS = {**PRODUCTS, **APTOS_PRODUCTS}
+
+ALL_PRODUCTS = {**ALL_PRODUCTS, **WORLDCHAIN_PRODUCTS}
 
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
@@ -1084,6 +1429,28 @@ async def v1_aptos_ecosystem_brief() -> JSONResponse:
     return await _run_aptos(aptos_ecosystem_brief())
 
 
+
+async def _run_worldchain(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/worldchain-tvl-protocols")
+async def v1_worldchain_tvl_protocols() -> JSONResponse:
+    return await _run_worldchain(worldchain_tvl_protocols())
+
+
+@app.get("/v1/worldchain-yields-stablecoins")
+async def v1_worldchain_yields_stablecoins() -> JSONResponse:
+    return await _run_worldchain(worldchain_yields_stablecoins())
+
+
+@app.get("/v1/worldchain-ecosystem-brief")
+async def v1_worldchain_ecosystem_brief() -> JSONResponse:
+    return await _run_worldchain(worldchain_ecosystem_brief())
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1096,6 +1463,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "aptos_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in APTOS_PRODUCTS.items()},
+        "worldchain_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in WORLDCHAIN_PRODUCTS.items()},
     }
 
 
@@ -1159,6 +1527,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/sector-rotation": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/market-regime-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Aptos Ecosystem Intel]" for path, p in APTOS_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [World Chain Ecosystem Intel]" for path, p in WORLDCHAIN_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
