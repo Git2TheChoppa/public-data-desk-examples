@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import pair_due_diligence, token_security, trending_boosts
 from scrolleco import scroll_ecosystem_brief, scroll_tvl_protocols, scroll_yields_stablecoins
+from hederaeco import hedera_ecosystem_brief, hedera_tvl_protocols, hedera_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -614,7 +615,375 @@ SCROLL_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **SCROLL_PRODUCTS}
+# --- Milestone #54: Hedera Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, pool_id omitted) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_HEDERA_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_HEDERA_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T12:52:22+00:00',
+ 'chain': 'Hedera',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'hedera_chain': {'hedera_tvl_usd': 17715564.69,
+                  'global_tvl_rank': 52,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60582673305.07,
+                  'share_of_all_defi_tvl_pct': 0.029,
+                  'chains_ranked_above': [{'chain': 'Morph', 'tvl_usd': 18703933.6},
+                                          {'chain': 'Unichain', 'tvl_usd': 18399422.86}],
+                  'chains_ranked_below': [{'chain': 'Elysium', 'tvl_usd': 16093823.21},
+                                          {'chain': 'Linea', 'tvl_usd': 15426425.62}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33206993895.41},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4136798081.74},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4107499970.82},
+                                  {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3991433182.6},
+                                  {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3674506774.3}],
+                  'chains_with_positive_tvl': 273,
+                  'rank_note': None},
+ 'hedera_defi': {'hedera_defi_protocols_count': 16,
+                 'hedera_protocols_listed_by_defillama': 31,
+                 'data_note': None,
+                 'sum_hedera_defi_protocol_tvl_usd': 42003720.59,
+                 'top_protocols': [{'rank': 1,
+                                    'protocol': 'Stader',
+                                    'slug': 'stader',
+                                    'category': 'Liquid Staking',
+                                    'parent_protocol': None,
+                                    'hedera_tvl_usd': 17177574.4,
+                                    'share_of_hedera_defi_pct': 40.9,
+                                    'tvl_change_1d_pct': 2.87,
+                                    'tvl_change_7d_pct': 0.74,
+                                    'overlaps_underlying': False},
+                                   {'rank': 2,
+                                    'protocol': 'SaucerSwap V2',
+                                    'slug': 'saucerswap-v2',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#saucerswap',
+                                    'hedera_tvl_usd': 10408147.04,
+                                    'share_of_hedera_defi_pct': 24.78,
+                                    'tvl_change_1d_pct': 1.9,
+                                    'tvl_change_7d_pct': 1.87,
+                                    'overlaps_underlying': False},
+                                   {'rank': 3,
+                                    'protocol': 'SaucerSwap V1',
+                                    'slug': 'saucerswap-v1',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#saucerswap',
+                                    'hedera_tvl_usd': 5169265.94,
+                                    'share_of_hedera_defi_pct': 12.31,
+                                    'tvl_change_1d_pct': 2.05,
+                                    'tvl_change_7d_pct': 1.84,
+                                    'overlaps_underlying': False},
+                                   {'rank': 4,
+                                    'protocol': 'Kea Credit',
+                                    'slug': 'kea-credit',
+                                    'category': 'RWA',
+                                    'parent_protocol': None,
+                                    'hedera_tvl_usd': 2975875.0,
+                                    'share_of_hedera_defi_pct': 7.08,
+                                    'tvl_change_1d_pct': 0.0,
+                                    'tvl_change_7d_pct': 0.0,
+                                    'overlaps_underlying': False},
+                                   {'rank': 5,
+                                    'protocol': 'HbarSuite',
+                                    'slug': 'hbarsuite',
+                                    'category': 'Dexs',
+                                    'parent_protocol': None,
+                                    'hedera_tvl_usd': 1987934.0,
+                                    'share_of_hedera_defi_pct': 4.73,
+                                    'tvl_change_1d_pct': 1.17,
+                                    'tvl_change_7d_pct': -0.5,
+                                    'overlaps_underlying': False},
+                                   {'rank': 6,
+                                    'protocol': 'ICHI',
+                                    'slug': 'ichi',
+                                    'category': 'Liquidity Manager',
+                                    'parent_protocol': None,
+                                    'hedera_tvl_usd': 1639295.03,
+                                    'share_of_hedera_defi_pct': 3.9,
+                                    'tvl_change_1d_pct': 0.37,
+                                    'tvl_change_7d_pct': 0.03,
+                                    'overlaps_underlying': False}],
+                 'concentration': {'hhi': 2539.7,
+                                   'hhi_label': 'highly_concentrated',
+                                   'top3_share_pct': 77.98,
+                                   'leader': 'Stader',
+                                   'leader_share_pct': 40.9,
+                                   'basis': 'share of summed Hedera TVL across DeFi protocols (excludes CEX/Bridge '
+                                            'categories)'},
+                 'tvl_weighted_change_1d_pct': 2.01,
+                 'tvl_weighted_change_7d_pct': 1.01,
+                 'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                'momentum proxy.',
+                 'category_breakdown': [{'category': 'Dexs', 'hedera_tvl_usd': 17579831.77, 'share_pct': 41.85},
+                                        {'category': 'Liquid Staking', 'hedera_tvl_usd': 17177574.4, 'share_pct': 40.9},
+                                        {'category': 'RWA', 'hedera_tvl_usd': 5158518.87, 'share_pct': 12.28},
+                                        {'category': 'Liquidity Manager',
+                                         'hedera_tvl_usd': 1790042.29,
+                                         'share_pct': 4.26},
+                                        {'category': 'Token Locker', 'hedera_tvl_usd': 162020.33, 'share_pct': 0.39}],
+                 'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'hedera_tvl_usd': 125664502.54},
+                                      {'protocol': 'Bitstamp', 'category': 'CEX', 'hedera_tvl_usd': 8745120.75},
+                                      {'protocol': 'KuCoin', 'category': 'CEX', 'hedera_tvl_usd': 7190696.25}],
+                 'example_note': 'Discovery example trimmed to top 6 protocols / 5 categories / 3 non-DeFi rows. Live '
+                                 'responses include full lists.'},
+ 'summary': 'Hedera chain TVL is $17.7M, rank #52 of 426 chains (0.029% of all-chain DeFi TVL). Top Hedera DeFi '
+            'protocols: Stader $17.2M, SaucerSwap V2 $10.4M, SaucerSwap V1 $5.2M. Top-3 share 77.98%, HHI 2539.7 '
+            '(highly_concentrated); TVL-weighted protocol change +2.01% 1d / +1.01% 7d.'}
+
+_HEDERA_YS_EXAMPLE: dict = {'as_of': '2026-12-24T12:52:22+00:00',
+ 'chain': 'Hedera',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'hedera_stablecoins': {'total_hedera_stablecoin_supply_usd': 25509943.5,
+                        'total_change_1d_pct': 0.0,
+                        'total_change_7d_pct': 1.02,
+                        'total_change_30d_pct': -3.34,
+                        'net_flow_1d_usd': 18.98,
+                        'net_flow_7d_usd': 256576.94,
+                        'net_flow_30d_usd': -881365.14,
+                        'usd_pegged_supply_usd': 25479810.3,
+                        'stablecoins_tracked': 4,
+                        'usde_dominance_pct': 0.0,
+                        'usdc_dominance_pct': 99.64,
+                        'usdt_dominance_pct': 0.24,
+                        'dai_dominance_pct': 0.0,
+                        'xsgd_dominance_pct': 0.12,
+                        'audd_dominance_pct': 0.0,
+                        'hchf_dominance_pct': 0.0,
+                        'dominance_note': 'Shares of total Hedera stablecoin supply (USD value, incl. any non-USD '
+                                          'pegs). USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                          'USDT0 if listed separately.',
+                        'hedera_stablecoins_listed_by_defillama': 5,
+                        'unpriced_stablecoins': [{'symbol': 'HCHF',
+                                                  'name': 'Hedera Swiss Franc',
+                                                  'peg_type': 'peggedCHF',
+                                                  'supply_native': 44068.78,
+                                                  'native_unit': 'CHF',
+                                                  'price_usd': None,
+                                                  'note': 'DefiLlama reports no USD price, so this asset is excluded '
+                                                          'from USD supply totals.'}],
+                        'top_stablecoins': [{'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9997741799999998,
+                                             'supply_usd': 25418877.61,
+                                             'share_pct': 99.64,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.97,
+                                             'change_30d_pct': -3.43},
+                                            {'symbol': 'USDT',
+                                             'name': 'Tether',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.99898,
+                                             'supply_usd': 60932.69,
+                                             'share_pct': 0.24,
+                                             'change_1d_pct': 0.03,
+                                             'change_7d_pct': 24.81,
+                                             'change_30d_pct': 49.95},
+                                            {'symbol': 'XSGD',
+                                             'name': 'XSGD',
+                                             'peg_type': 'peggedSGD',
+                                             'price_usd': 0.7698075000000001,
+                                             'supply_usd': 29630.18,
+                                             'share_pct': 0.12,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                            {'symbol': 'AUDD',
+                                             'name': 'AUDD',
+                                             'peg_type': 'peggedAUD',
+                                             'price_usd': 0.6479831341995888,
+                                             'supply_usd': 503.02,
+                                             'share_pct': 0.0,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0}],
+                        'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'hedera_yields': {'min_pool_tvl_usd': 1000000.0,
+                   'hedera_pools_total': 19,
+                   'hedera_pools_above_min_tvl': 0,
+                   'hedera_pools_below_min_tvl': 19,
+                   'data_note': None,
+                   'below_min_tvl_note': 'None of the 19 Hedera pools listed by DefiLlama currently has TVL >= $1M, so '
+                                         'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects are empty; see '
+                                         'largest_hedera_pools_any_tvl.',
+                   'largest_hedera_pools_any_tvl': [{'project': 'isle-finance',
+                                                     'symbol': 'USDC',
+                                                     'tvl_usd': 533290.0,
+                                                     'apy_pct': 32.37,
+                                                     'stablecoin': True},
+                                                    {'project': 'saucerswap-v1',
+                                                     'symbol': 'SAUCE-HBAR',
+                                                     'tvl_usd': 457098.0,
+                                                     'apy_pct': 6.402,
+                                                     'stablecoin': False},
+                                                    {'project': 'isle-finance',
+                                                     'symbol': 'USDC',
+                                                     'tvl_usd': 418814.0,
+                                                     'apy_pct': 0.0,
+                                                     'stablecoin': True}],
+                   'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                   '$1M; largest_hedera_pools_any_tvl lists the biggest Hedera pools regardless of '
+                                   'size.',
+                   'top_pools_by_tvl': [],
+                   'top_stablecoin_pools_by_apy': [],
+                   'tvl_weighted_stablecoin_apy_pct': None,
+                   'best_stablecoin_pool': None,
+                   'projects': [],
+                   'example_note': 'Discovery example trimmed: up to 3 pools per list, pool_id omitted, featured '
+                                   'stablecoin map omitted (same rows as top_stablecoins). Live responses include full '
+                                   'lists.'},
+ 'summary': 'Hedera stablecoin supply $25.5M (+0.00% 1d, +1.02% 7d, -3.34% 30d; 7d net flow $256.6k); USDC dominance '
+            '99.64%, USDT dominance 0.24%, XSGD dominance 0.12%, AUDD dominance 0.0%. Featured: USDC $25.4M, USDT '
+            '$60.9k, XSGD $29.6k, AUDD $503.02. 0 Hedera pools with TVL >= $1M; TVL-weighted stablecoin APY n/a. None '
+            'of the 19 Hedera pools listed by DefiLlama currently has TVL >= $1M, so top_pools_by_tvl / '
+            'top_stablecoin_pools_by_apy / projects are empty; see largest_hedera_pools_any_tvl. Largest: isle-finance '
+            'USDC $533.3k TVL, 32.37% APY. Unpriced (excluded from USD totals): HCHF 44,069 CHF.'}
+
+_HEDERA_BR_EXAMPLE: dict = {'as_of': '2026-12-24T12:52:22+00:00',
+ 'chain': 'Hedera',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 25509943.5,
+                   'stablecoin_change_1d_pct': 0.0,
+                   'stablecoin_change_7d_pct': 1.02,
+                   'stablecoin_change_30d_pct': -3.34,
+                   'net_flow_7d_usd': 256576.94,
+                   'protocol_tvl_weighted_change_7d_pct': 1.01,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'hedera_chain': {'hedera_tvl_usd': 17715564.69,
+                  'global_tvl_rank': 52,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60582673305.07,
+                  'share_of_all_defi_tvl_pct': 0.029,
+                  'chains_ranked_above': [{'chain': 'Morph', 'tvl_usd': 18703933.6},
+                                          {'chain': 'Unichain', 'tvl_usd': 18399422.86}],
+                  'chains_ranked_below': [{'chain': 'Elysium', 'tvl_usd': 16093823.21},
+                                          {'chain': 'Linea', 'tvl_usd': 15426425.62}],
+                  'chains_with_positive_tvl': 273,
+                  'rank_note': None},
+ 'top_protocols': {'leader': 'Stader',
+                   'leader_share_pct': 40.9,
+                   'top3_share_pct': 77.98,
+                   'hhi': 2539.7,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Stader',
+                             'category': 'Liquid Staking',
+                             'hedera_tvl_usd': 17177574.4,
+                             'share_of_hedera_defi_pct': 40.9,
+                             'tvl_change_1d_pct': 2.87,
+                             'tvl_change_7d_pct': 0.74},
+                            {'protocol': 'SaucerSwap V2',
+                             'category': 'Dexs',
+                             'hedera_tvl_usd': 10408147.04,
+                             'share_of_hedera_defi_pct': 24.78,
+                             'tvl_change_1d_pct': 1.9,
+                             'tvl_change_7d_pct': 1.87},
+                            {'protocol': 'SaucerSwap V1',
+                             'category': 'Dexs',
+                             'hedera_tvl_usd': 5169265.94,
+                             'share_of_hedera_defi_pct': 12.31,
+                             'tvl_change_1d_pct': 2.05,
+                             'tvl_change_7d_pct': 1.84}]},
+ 'stablecoins': {'total_hedera_stablecoin_supply_usd': 25509943.5,
+                 'total_change_1d_pct': 0.0,
+                 'total_change_7d_pct': 1.02,
+                 'total_change_30d_pct': -3.34,
+                 'net_flow_7d_usd': 256576.94,
+                 'usdc_dominance_pct': 99.64,
+                 'usdt_dominance_pct': 0.24,
+                 'xsgd_dominance_pct': 0.12,
+                 'audd_dominance_pct': 0.0,
+                 'featured': {'USDC': 25418877.61, 'USDT': 60932.69, 'XSGD': 29630.18, 'AUDD': 503.02},
+                 'unpriced_stablecoins': [{'symbol': 'HCHF',
+                                           'name': 'Hedera Swiss Franc',
+                                           'peg_type': 'peggedCHF',
+                                           'supply_native': 44068.78,
+                                           'native_unit': 'CHF',
+                                           'price_usd': None,
+                                           'note': 'DefiLlama reports no USD price, so this asset is excluded from USD '
+                                                   'supply totals.'}]},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_hedera_pools_any_tvl': [{'project': 'isle-finance',
+                                                  'symbol': 'USDC',
+                                                  'tvl_usd': 533290.0,
+                                                  'apy_pct': 32.37,
+                                                  'stablecoin': True},
+                                                 {'project': 'saucerswap-v1',
+                                                  'symbol': 'SAUCE-HBAR',
+                                                  'tvl_usd': 457098.0,
+                                                  'apy_pct': 6.402,
+                                                  'stablecoin': False},
+                                                 {'project': 'isle-finance',
+                                                  'symbol': 'USDC',
+                                                  'tvl_usd': 418814.0,
+                                                  'apy_pct': 0.0,
+                                                  'stablecoin': True}]},
+ 'agent_brief': 'Hedera holds $17.7M TVL, #52 among 426 chains (0.029% of all DeFi TVL). Hedera stablecoin supply is '
+                '$25.5M (+0.00% 1d, +1.02% 7d), signalling inflows; USDC dominance 99.64%, USDT dominance 0.24%, XSGD '
+                'dominance 0.12%, AUDD dominance 0.0%. Stader leads Hedera DeFi with 40.9% share (top-3 77.98%, HHI '
+                '2539.7, highly_concentrated). No Hedera stablecoin pools with TVL >= $1M and positive APY are '
+                'currently listed. Informational only; not financial advice.',
+ 'example_note': 'Discovery example trimmed: top 3 pools per list, pool_id omitted. Live responses include full lists.'}
+
+HEDERA_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/hedera-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Hedera ecosystem size and structure: live Hedera chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Hedera DeFi protocols by Hedera TVL (Stader, SaucerSwap V2, "
+            "SaucerSwap V1, Kea Credit, HbarSuite, ICHI and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream "
+            "status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _HEDERA_NO_PARAMS,
+        "output_example": _HEDERA_TVL_EXAMPLE,
+        "tags": ["hedera", "hbar", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/hedera-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Hedera stablecoin flows and yields: live Hedera stablecoin supply breakdown (USDC, "
+            "USDT, XSGD, AUDD, HCHF and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Hedera DeFi yield pools (TVL >= $1M plus the largest Hedera pools of any size) by TVL and top stablecoin pools "
+            "by APY, TVL-weighted stablecoin APY and per-project rollups. No query parameters required"
+        ),
+        "input": {},
+        "schema": _HEDERA_NO_PARAMS,
+        "output_example": _HEDERA_YS_EXAMPLE,
+        "tags": ["hedera", "hbar", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/hedera-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Hedera ecosystem call: structured agent brief combining the Hedera capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Hedera yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _HEDERA_NO_PARAMS,
+        "output_example": _HEDERA_BR_EXAMPLE,
+        "tags": ["hedera", "hbar", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **SCROLL_PRODUCTS, **HEDERA_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -723,6 +1092,28 @@ async def v1_scroll_yields_stablecoins() -> JSONResponse:
 async def v1_scroll_ecosystem_brief() -> JSONResponse:
     return await _run_scroll(scroll_ecosystem_brief())
 
+async def _run_hedera(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/hedera-tvl-protocols")
+async def v1_hedera_tvl_protocols() -> JSONResponse:
+    return await _run_hedera(hedera_tvl_protocols())
+
+
+@app.get("/v1/hedera-yields-stablecoins")
+async def v1_hedera_yields_stablecoins() -> JSONResponse:
+    return await _run_hedera(hedera_yields_stablecoins())
+
+
+@app.get("/v1/hedera-ecosystem-brief")
+async def v1_hedera_ecosystem_brief() -> JSONResponse:
+    return await _run_hedera(hedera_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -735,6 +1126,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "scroll_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in SCROLL_PRODUCTS.items()},
+        "hedera_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in HEDERA_PRODUCTS.items()},
     }
 
 
@@ -797,6 +1189,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/trending-boosts?limit=15": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/pair-due-diligence?chain=base&address=0x940181a94a35a4569e4529a3cdfb74e38fd98631": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Scroll Ecosystem Intel]" for path, p in SCROLL_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Hedera Ecosystem Intel]" for path, p in HEDERA_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
