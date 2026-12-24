@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.log
+*.pid
+*.bak*
+PUBLIC_URL.txt
+.env
