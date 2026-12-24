@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import active_dao_votes, protocol_risk_brief, recent_hacks
 from zksynceco import zksync_ecosystem_brief, zksync_tvl_protocols, zksync_yields_stablecoins
+from fantomeco import fantom_ecosystem_brief, fantom_tvl_protocols, fantom_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -635,7 +636,452 @@ ZKSYNC_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **ZKSYNC_PRODUCTS}
+
+# --- Milestone #56: Fantom Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_FANTOM_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_FANTOM_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:20:58+00:00',
+ 'chain': 'Fantom',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'fantom_chain': {'fantom_tvl_usd': 1267363.31,
+                  'global_tvl_rank': 109,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60568321749.44,
+                  'share_of_all_defi_tvl_pct': 0.002,
+                  'chains_ranked_above': [{'chain': 'Abstract', 'tvl_usd': 1405380.37},
+                                          {'chain': 'Beam', 'tvl_usd': 1343498.96}],
+                  'chains_ranked_below': [{'chain': 'ApeChain', 'tvl_usd': 1243647.64},
+                                          {'chain': 'Dexalot', 'tvl_usd': 1220401.3}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18}],
+                  'chains_with_positive_tvl': 273,
+                  'rank_note': None,
+                  'chain_key_note': 'DefiLlama chain key "Fantom"; Sonic (Fantom successor) is tracked separately by '
+                                    'DefiLlama and excluded.'},
+ 'fantom_defi': {'fantom_defi_protocols_count': 208,
+                 'fantom_protocols_listed_by_defillama': 293,
+                 'data_note': None,
+                 'sum_fantom_defi_protocol_tvl_usd': 1546960.69,
+                 'top_protocols': [{'rank': 1,
+                                    'protocol': 'SpookySwap V2',
+                                    'slug': 'spookyswap-v2',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#spookyswap',
+                                    'fantom_tvl_usd': 461791.71,
+                                    'share_of_fantom_defi_pct': 29.85,
+                                    'tvl_change_1d_pct': 2.09,
+                                    'tvl_change_7d_pct': 10.29,
+                                    'overlaps_underlying': False},
+                                   {'rank': 2,
+                                    'protocol': 'SpiritSwap AMM',
+                                    'slug': 'spiritswap-amm',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#spiritswap',
+                                    'fantom_tvl_usd': 205256.56,
+                                    'share_of_fantom_defi_pct': 13.27,
+                                    'tvl_change_1d_pct': 1.84,
+                                    'tvl_change_7d_pct': 4.84,
+                                    'overlaps_underlying': False},
+                                   {'rank': 3,
+                                    'protocol': 'Beets DEX',
+                                    'slug': 'beets-dex',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#beethoven-x',
+                                    'fantom_tvl_usd': 179074.5,
+                                    'share_of_fantom_defi_pct': 11.58,
+                                    'tvl_change_1d_pct': 3.66,
+                                    'tvl_change_7d_pct': 7.45,
+                                    'overlaps_underlying': False},
+                                   {'rank': 4,
+                                    'protocol': 'Liquid Driver',
+                                    'slug': 'liquid-driver',
+                                    'category': 'Yield',
+                                    'parent_protocol': None,
+                                    'fantom_tvl_usd': 117405.67,
+                                    'share_of_fantom_defi_pct': 7.59,
+                                    'tvl_change_1d_pct': 2.74,
+                                    'tvl_change_7d_pct': 5.76,
+                                    'overlaps_underlying': False},
+                                   {'rank': 5,
+                                    'protocol': 'Yearn Finance',
+                                    'slug': 'yearn-finance',
+                                    'category': 'Yield Aggregator',
+                                    'parent_protocol': 'parent#yearn',
+                                    'fantom_tvl_usd': 61979.94,
+                                    'share_of_fantom_defi_pct': 4.01,
+                                    'tvl_change_1d_pct': 0.8,
+                                    'tvl_change_7d_pct': 1.53,
+                                    'overlaps_underlying': False}],
+                 'concentration': {'hhi': 1321.8,
+                                   'hhi_label': 'unconcentrated',
+                                   'top3_share_pct': 54.7,
+                                   'leader': 'SpookySwap V2',
+                                   'leader_share_pct': 29.85,
+                                   'basis': 'share of summed Fantom TVL across DeFi protocols (excludes CEX/Bridge '
+                                            'categories)'},
+                 'tvl_weighted_change_1d_pct': 2.21,
+                 'tvl_weighted_change_7d_pct': 6.29,
+                 'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                'momentum proxy.',
+                 'category_breakdown': [{'category': 'Dexs', 'fantom_tvl_usd': 1060908.76, 'share_pct': 68.58},
+                                        {'category': 'Yield', 'fantom_tvl_usd': 179723.79, 'share_pct': 11.62},
+                                        {'category': 'Yield Aggregator', 'fantom_tvl_usd': 94068.05, 'share_pct': 6.08},
+                                        {'category': 'Lending', 'fantom_tvl_usd': 84339.1, 'share_pct': 5.45},
+                                        {'category': 'Cross Chain Bridge',
+                                         'fantom_tvl_usd': 44722.59,
+                                         'share_pct': 2.89}],
+                 'non_defi_context': [{'protocol': 'LayerZero V2', 'category': 'Bridge', 'fantom_tvl_usd': 1004169.7},
+                                      {'protocol': 'Multichain', 'category': 'Bridge', 'fantom_tvl_usd': 274382.81},
+                                      {'protocol': 'VenomBridge', 'category': 'Bridge', 'fantom_tvl_usd': 1647.31}]},
+ 'summary': 'Fantom chain TVL is $1.3M, rank #109 of 426 chains (0.002% of all-chain DeFi TVL). Top Fantom DeFi '
+            'protocols: SpookySwap V2 $461.8k, SpiritSwap AMM $205.3k, Beets DEX $179.1k. Top-3 share 54.7%, HHI '
+            '1321.8 (unconcentrated); TVL-weighted protocol change +2.21% 1d / +6.29% 7d.',
+ 'example_note': 'Discovery example trimmed: top 5 protocols, top 5 categories. Live responses include full lists.'}
+_FANTOM_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:20:59+00:00',
+ 'chain': 'Fantom',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'fantom_stablecoins': {'total_fantom_stablecoin_supply_usd': 20294079.91,
+                        'total_change_1d_pct': 0.0,
+                        'total_change_7d_pct': -0.02,
+                        'total_change_30d_pct': -0.13,
+                        'net_flow_1d_usd': 80.8,
+                        'net_flow_7d_usd': -4122.17,
+                        'net_flow_30d_usd': -26870.68,
+                        'usd_pegged_supply_usd': 20212117.08,
+                        'stablecoins_tracked': 13,
+                        'usde_dominance_pct': 0.0,
+                        'usdc_dominance_pct': 1.39,
+                        'usdt_dominance_pct': 0.01,
+                        'dai_dominance_pct': 0.0,
+                        'frax_dominance_pct': 2.61,
+                        'fantom_stablecoins_listed_by_defillama': 20,
+                        'featured': {'USDC': {'symbol': 'USDC',
+                                              'name': 'USD Coin',
+                                              'peg_type': 'peggedUSD',
+                                              'price_usd': 0.9997691759999998,
+                                              'supply_usd': 281626.23,
+                                              'share_pct': 1.39,
+                                              'change_1d_pct': -0.02,
+                                              'change_7d_pct': -1.61,
+                                              'change_30d_pct': -9.27},
+                                     'USDT': {'symbol': 'USDT',
+                                              'name': 'Tether',
+                                              'peg_type': 'peggedUSD',
+                                              'price_usd': 0.99898,
+                                              'supply_usd': 2633.26,
+                                              'share_pct': 0.01,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': 0.0,
+                                              'change_30d_pct': -0.05},
+                                     'DAI': {'symbol': 'DAI',
+                                             'name': 'Dai',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 1.0000303023169483,
+                                             'supply_usd': 28.2,
+                                             'share_pct': 0.0,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                     'FRAX': {'symbol': 'FRAX',
+                                              'name': 'Frax',
+                                              'peg_type': 'peggedUSD',
+                                              'price_usd': 0.9917010315734518,
+                                              'supply_usd': 529545.65,
+                                              'share_pct': 2.61,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': 0.0,
+                                              'change_30d_pct': 0.0}},
+                        'unpriced_stablecoins': [],
+                        'no_price_stablecoins': [{'symbol': 'FUSD',
+                                                  'supply_usd_at_peg': 18936995.52,
+                                                  'share_pct': 93.31},
+                                                 {'symbol': 'USDB', 'supply_usd_at_peg': 147529.41, 'share_pct': 0.73},
+                                                 {'symbol': 'USDP', 'supply_usd_at_peg': 92.93, 'share_pct': 0.0},
+                                                 {'symbol': 'SUSD', 'supply_usd_at_peg': 58.94, 'share_pct': 0.0}],
+                        'depegged_stablecoins': [{'symbol': 'TOR',
+                                                  'price_usd': 0.015189495556336991,
+                                                  'supply_usd_at_peg': 259292.0},
+                                                 {'symbol': 'MIM',
+                                                  'price_usd': 0.015640863503775783,
+                                                  'supply_usd_at_peg': 30862.4}],
+                        'priced_stablecoin_supply_usd': 1209403.1,
+                        'data_quality_note': 'DefiLlama reports Fantom circulating supply at peg value. Assets with '
+                                             'price_usd null (e.g. FUSD / Fantom USD) and deeply depegged assets '
+                                             '(price < $0.90) are still counted at peg value in '
+                                             'total_fantom_stablecoin_supply_usd; priced_stablecoin_supply_usd '
+                                             'excludes assets with no price.',
+                        'top_stablecoins': [{'symbol': 'FUSD',
+                                             'name': 'Fantom USD',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': None,
+                                             'supply_usd': 18936995.52,
+                                             'share_pct': 93.31,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                            {'symbol': 'FRAX',
+                                             'name': 'Frax',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9917010315734518,
+                                             'supply_usd': 529545.65,
+                                             'share_pct': 2.61,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0},
+                                            {'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9997691759999998,
+                                             'supply_usd': 281626.23,
+                                             'share_pct': 1.39,
+                                             'change_1d_pct': -0.02,
+                                             'change_7d_pct': -1.61,
+                                             'change_30d_pct': -9.27},
+                                            {'symbol': 'TOR',
+                                             'name': 'TOR',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.015189495556336991,
+                                             'supply_usd': 259292.0,
+                                             'share_pct': 1.28,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 0.0,
+                                             'change_30d_pct': 0.0}],
+                        'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'fantom_yields': {'min_pool_tvl_usd': 1000000.0,
+                   'fantom_pools_total': 11,
+                   'fantom_pools_above_min_tvl': 1,
+                   'fantom_pools_below_min_tvl': 10,
+                   'data_note': None,
+                   'below_min_tvl_note': None,
+                   'largest_fantom_pools_any_tvl': [{'project': 'curve-dex',
+                                                     'symbol': 'FUSDT-BTC-ETH',
+                                                     'pool_meta': None,
+                                                     'pool_id': '0ead1be3-46fe-4baa-9523-bedbba278069',
+                                                     'tvl_usd': 1982996.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_base_pct': 0.0,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 0.0,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'},
+                                                    {'project': 'curve-dex',
+                                                     'symbol': 'GDAI-GUSDC-GFUSDT',
+                                                     'pool_meta': None,
+                                                     'pool_id': '721ebf86-c8dd-4b3f-a8ee-34e1e1da2309',
+                                                     'tvl_usd': 915437.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_base_pct': 0.0,
+                                                     'apy_reward_pct': 0.0,
+                                                     'apy_mean_30d_pct': 0.0,
+                                                     'stablecoin': True,
+                                                     'il_risk': 'no'}],
+                   'top_pools_by_tvl': [{'project': 'curve-dex',
+                                         'symbol': 'FUSDT-BTC-ETH',
+                                         'pool_meta': None,
+                                         'pool_id': '0ead1be3-46fe-4baa-9523-bedbba278069',
+                                         'tvl_usd': 1982996.0,
+                                         'apy_pct': 0.0,
+                                         'apy_base_pct': 0.0,
+                                         'apy_reward_pct': 0.0,
+                                         'apy_mean_30d_pct': 0.0,
+                                         'stablecoin': False,
+                                         'il_risk': 'yes'}],
+                   'top_stablecoin_pools_by_apy': [],
+                   'tvl_weighted_stablecoin_apy_pct': None,
+                   'best_stablecoin_pool': None,
+                   'projects': [{'project': 'curve-dex',
+                                 'pools_above_min_tvl': 1,
+                                 'tvl_usd': 1982996.0,
+                                 'best_stable_apy_pct': None}]},
+ 'summary': 'Fantom stablecoin supply $20.3M (+0.00% 1d, -0.02% 7d, -0.13% 30d; 7d net flow $-4.1k); USDC dominance '
+            '1.39%, USDT dominance 0.01%, DAI dominance 0.0%, FRAX dominance 2.61%. Featured: USDC $281.6k, USDT '
+            '$2.6k, DAI $28.20, FRAX $529.5k, MIM $30.9k, TOR $259.3k, NUSD $23.1k, PAR $82.0k. 1 Fantom pools with '
+            'TVL >= $1M; TVL-weighted stablecoin APY n/a.',
+ 'example_note': 'Discovery example trimmed: top 5 stablecoins, featured USDC/USDT/DAI/FRAX, top 3 pools. Live '
+                 'responses include full lists.'}
+_FANTOM_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:20:59+00:00',
+ 'chain': 'Fantom',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 20294079.91,
+                   'stablecoin_change_1d_pct': 0.0,
+                   'stablecoin_change_7d_pct': -0.02,
+                   'stablecoin_change_30d_pct': -0.13,
+                   'net_flow_7d_usd': -4122.17,
+                   'protocol_tvl_weighted_change_7d_pct': 6.29,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'fantom_chain': {'fantom_tvl_usd': 1267363.31,
+                  'global_tvl_rank': 109,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60568321749.44,
+                  'share_of_all_defi_tvl_pct': 0.002,
+                  'chains_ranked_above': [{'chain': 'Abstract', 'tvl_usd': 1405380.37},
+                                          {'chain': 'Beam', 'tvl_usd': 1343498.96}],
+                  'chains_ranked_below': [{'chain': 'ApeChain', 'tvl_usd': 1243647.64},
+                                          {'chain': 'Dexalot', 'tvl_usd': 1220401.3}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18}],
+                  'chains_with_positive_tvl': 273,
+                  'rank_note': None,
+                  'chain_key_note': 'DefiLlama chain key "Fantom"; Sonic (Fantom successor) is tracked separately by '
+                                    'DefiLlama and excluded.'},
+ 'top_protocols': {'leader': 'SpookySwap V2',
+                   'leader_share_pct': 29.85,
+                   'top3_share_pct': 54.7,
+                   'hhi': 1321.8,
+                   'hhi_label': 'unconcentrated',
+                   'top5': [{'protocol': 'SpookySwap V2',
+                             'category': 'Dexs',
+                             'fantom_tvl_usd': 461791.71,
+                             'share_of_fantom_defi_pct': 29.85,
+                             'tvl_change_1d_pct': 2.09,
+                             'tvl_change_7d_pct': 10.29},
+                            {'protocol': 'SpiritSwap AMM',
+                             'category': 'Dexs',
+                             'fantom_tvl_usd': 205256.56,
+                             'share_of_fantom_defi_pct': 13.27,
+                             'tvl_change_1d_pct': 1.84,
+                             'tvl_change_7d_pct': 4.84},
+                            {'protocol': 'Beets DEX',
+                             'category': 'Dexs',
+                             'fantom_tvl_usd': 179074.5,
+                             'share_of_fantom_defi_pct': 11.58,
+                             'tvl_change_1d_pct': 3.66,
+                             'tvl_change_7d_pct': 7.45}]},
+ 'stablecoins': {'total_fantom_stablecoin_supply_usd': 20294079.91,
+                 'total_change_1d_pct': 0.0,
+                 'total_change_7d_pct': -0.02,
+                 'total_change_30d_pct': -0.13,
+                 'net_flow_7d_usd': -4122.17,
+                 'usdc_dominance_pct': 1.39,
+                 'usdt_dominance_pct': 0.01,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 2.61,
+                 'featured': {'USDC': 281626.23,
+                              'USDT': 2633.26,
+                              'DAI': 28.2,
+                              'FRAX': 529545.65,
+                              'MIM': 30862.4,
+                              'TOR': 259292.0,
+                              'NUSD': 23145.15,
+                              'PAR': 81962.82},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [{'project': 'curve-dex',
+                                      'symbol': 'FUSDT-BTC-ETH',
+                                      'pool_meta': None,
+                                      'pool_id': '0ead1be3-46fe-4baa-9523-bedbba278069',
+                                      'tvl_usd': 1982996.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': False,
+                                      'il_risk': 'yes'}],
+                'largest_fantom_pools_any_tvl': [{'project': 'curve-dex',
+                                                  'symbol': 'FUSDT-BTC-ETH',
+                                                  'pool_meta': None,
+                                                  'pool_id': '0ead1be3-46fe-4baa-9523-bedbba278069',
+                                                  'tvl_usd': 1982996.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'},
+                                                 {'project': 'curve-dex',
+                                                  'symbol': 'GDAI-GUSDC-GFUSDT',
+                                                  'pool_meta': None,
+                                                  'pool_id': '721ebf86-c8dd-4b3f-a8ee-34e1e1da2309',
+                                                  'tvl_usd': 915437.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'curve-dex',
+                                                  'symbol': 'DAI-USDC',
+                                                  'pool_meta': None,
+                                                  'pool_id': '617b89e7-e3de-4402-83b1-b100372ad5e8',
+                                                  'tvl_usd': 306103.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'}]},
+ 'agent_brief': 'Fantom holds $1.3M TVL, #109 among 426 chains (0.002% of all DeFi TVL). Fantom stablecoin supply is '
+                '$20.3M (+0.00% 1d, -0.02% 7d), signalling neutral; USDC dominance 1.39%, USDT dominance 0.01%, DAI '
+                'dominance 0.0%, FRAX dominance 2.61%. SpookySwap V2 leads Fantom DeFi with 29.85% share (top-3 54.7%, '
+                'HHI 1321.8, unconcentrated). No Fantom stablecoin pools with TVL >= $1M and positive APY are '
+                'currently listed. Informational only; not financial advice.',
+ 'example_note': 'Discovery example trimmed: top 3 protocols per list. Live responses include full lists.'}
+
+FANTOM_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/fantom-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Fantom ecosystem size and structure: live Fantom chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Fantom DeFi protocols by Fantom TVL (SpookySwap V2, "
+            "SpiritSwap AMM, Beets DEX, Liquid Driver, Yearn Finance and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. Sonic (Fantom successor) is a separate "
+            "DefiLlama chain and excluded. sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _FANTOM_NO_PARAMS,
+        "output_example": _FANTOM_TVL_EXAMPLE,
+        "tags": ["fantom", "ftm", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/fantom-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Fantom stablecoin flows and yields: live Fantom stablecoin supply breakdown (FUSD, FRAX, "
+            "USDC, TOR, USDT, DAI and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Fantom DeFi yield pools (TVL >= $1M plus largest_fantom_pools_any_tvl) by TVL and top stablecoin pools by "
+            "APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for unpriced or depegged "
+            "stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _FANTOM_NO_PARAMS,
+        "output_example": _FANTOM_YS_EXAMPLE,
+        "tags": ["fantom", "ftm", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/fantom-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Fantom ecosystem call: structured agent brief combining the Fantom capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Fantom yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _FANTOM_NO_PARAMS,
+        "output_example": _FANTOM_BR_EXAMPLE,
+        "tags": ["fantom", "ftm", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **ZKSYNC_PRODUCTS, **FANTOM_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -748,6 +1194,28 @@ async def v1_zksync_ecosystem_brief() -> JSONResponse:
     return await _run_zksync(zksync_ecosystem_brief())
 
 
+async def _run_fantom(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/fantom-tvl-protocols")
+async def v1_fantom_tvl_protocols() -> JSONResponse:
+    return await _run_fantom(fantom_tvl_protocols())
+
+
+@app.get("/v1/fantom-yields-stablecoins")
+async def v1_fantom_yields_stablecoins() -> JSONResponse:
+    return await _run_fantom(fantom_yields_stablecoins())
+
+
+@app.get("/v1/fantom-ecosystem-brief")
+async def v1_fantom_ecosystem_brief() -> JSONResponse:
+    return await _run_fantom(fantom_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -760,6 +1228,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "zksync_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in ZKSYNC_PRODUCTS.items()},
+        "fantom_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in FANTOM_PRODUCTS.items()},
     }
 
 
@@ -822,6 +1291,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/active-dao-votes": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/protocol-risk-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [zkSync Era Ecosystem Intel]" for path, p in ZKSYNC_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Fantom Ecosystem Intel]" for path, p in FANTOM_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
