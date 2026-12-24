@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from gnosiseco import gnosis_ecosystem_brief, gnosis_tvl_protocols, gnosis_yields_stablecoins
+from kaiaeco import kaia_ecosystem_brief, kaia_tvl_protocols, kaia_yields_stablecoins
 from rwa import rwa_allocation_brief, rwa_tvl_leaders, tokenized_gold_tbills
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -1254,6 +1255,310 @@ GNOSIS_PRODUCTS: dict[str, dict[str, Any]] = {
 
 ALL_PRODUCTS = {**PRODUCTS, **GNOSIS_PRODUCTS}
 
+# --- Milestone #64: Kaia Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, verbose note fields
+# omitted) to stay well under PayAI's 5KB output.example limit; live responses return the full lists and fields.
+# DefiLlama chain key is "Kaia" on /v2/chains and stablecoins, but protocols chainTvls uses the legacy key "Klaytn".
+# DefiLlama yields /pools currently lists no Kaia (or Klaytn) pools, so yield lists are empty with a data_note.
+_KAIA_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_KAIA_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T14:31:28+00:00',
+ 'chain': 'Kaia',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'kaia_chain': {'kaia_tvl_usd': 4635413.28,
+                'global_tvl_rank': 80,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60678444387.86,
+                'share_of_all_defi_tvl_pct': 0.008,
+                'chains_ranked_above': [{'chain': 'Waves', 'tvl_usd': 4980365.1},
+                                        {'chain': 'Osmosis', 'tvl_usd': 4723669.29}],
+                'chains_ranked_below': [{'chain': 'Bitcoincash', 'tvl_usd': 4123623.75},
+                                        {'chain': 'Tezos', 'tvl_usd': 4106743.19}],
+                'chains_with_positive_tvl': 276,
+                'rank_note': None},
+ 'kaia_defi': {'kaia_defi_protocols_count': 55,
+               'kaia_protocols_listed_by_defillama': 79,
+               'data_note': None,
+               'sum_kaia_defi_protocol_tvl_usd': 17671917.0,
+               'top_protocols': [{'rank': 1,
+                                  'protocol': 'SuperEarn',
+                                  'category': 'Yield',
+                                  'kaia_tvl_usd': 9138629.84,
+                                  'share_of_kaia_defi_pct': 51.71,
+                                  'tvl_change_1d_pct': 0.17,
+                                  'tvl_change_7d_pct': 1.24},
+                                 {'rank': 2,
+                                  'protocol': 'KlaySwap V1',
+                                  'category': 'Dexs',
+                                  'kaia_tvl_usd': 1973029.11,
+                                  'share_of_kaia_defi_pct': 11.16,
+                                  'tvl_change_1d_pct': -4.26,
+                                  'tvl_change_7d_pct': -11.99},
+                                 {'rank': 3,
+                                  'protocol': 'Lair Finance',
+                                  'category': 'Liquid Staking',
+                                  'kaia_tvl_usd': 1385154.5,
+                                  'share_of_kaia_defi_pct': 7.84,
+                                  'tvl_change_1d_pct': -0.51,
+                                  'tvl_change_7d_pct': -9.24},
+                                 {'rank': 4,
+                                  'protocol': 'DragonSwap V3 Kaia',
+                                  'category': 'Dexs',
+                                  'kaia_tvl_usd': 1123172.75,
+                                  'share_of_kaia_defi_pct': 6.36,
+                                  'tvl_change_1d_pct': 1.34,
+                                  'tvl_change_7d_pct': -2.52},
+                                 {'rank': 5,
+                                  'protocol': 'KLAYstation',
+                                  'category': 'Liquid Staking',
+                                  'kaia_tvl_usd': 1014062.15,
+                                  'share_of_kaia_defi_pct': 5.74,
+                                  'tvl_change_1d_pct': 2.7,
+                                  'tvl_change_7d_pct': -5.02}],
+               'concentration': {'hhi': 2966.3,
+                                 'hhi_label': 'highly_concentrated',
+                                 'top3_share_pct': 70.72,
+                                 'leader': 'SuperEarn',
+                                 'leader_share_pct': 51.71},
+               'tvl_weighted_change_1d_pct': 0.04,
+               'tvl_weighted_change_7d_pct': -1.4,
+               'category_breakdown': [{'category': 'Yield', 'kaia_tvl_usd': 9141961.76, 'share_pct': 51.73},
+                                      {'category': 'Dexs', 'kaia_tvl_usd': 4446163.88, 'share_pct': 25.16},
+                                      {'category': 'Liquid Staking',
+                                       'kaia_tvl_usd': 2872460.87,
+                                       'share_pct': 16.25},
+                                      {'category': 'Staking Pool',
+                                       'kaia_tvl_usd': 568427.94,
+                                       'share_pct': 3.22}],
+               'non_defi_context': [{'protocol': 'Binance CEX',
+                                     'category': 'CEX',
+                                     'kaia_tvl_usd': 46242118.69},
+                                    {'protocol': 'Gate', 'category': 'CEX', 'kaia_tvl_usd': 10723044.11},
+                                    {'protocol': 'Bybit', 'category': 'CEX', 'kaia_tvl_usd': 2163153.02}]},
+ 'summary': 'Kaia chain TVL is $4.6M, rank #80 of 426 chains (0.008% of all-chain DeFi TVL). Top Kaia DeFi '
+            'protocols: SuperEarn $9.1M, KlaySwap V1 $2.0M, Lair Finance $1.4M. Top-3 share 70.72%, HHI '
+            '2966.3 (highly_concentrated); TVL-weighted protocol change +0.04% 1d / -1.40% 7d.'}
+
+_KAIA_YS_EXAMPLE: dict = {'as_of': '2026-12-24T14:31:28+00:00',
+ 'chain': 'Kaia',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'kaia_stablecoins': {'total_kaia_stablecoin_supply_usd': 152069054.5,
+                      'total_change_1d_pct': -0.0,
+                      'total_change_7d_pct': -0.47,
+                      'total_change_30d_pct': -22.43,
+                      'net_flow_1d_usd': -3949.72,
+                      'net_flow_7d_usd': -715683.51,
+                      'net_flow_30d_usd': -43979012.38,
+                      'usd_pegged_supply_usd': 152052491.66,
+                      'stablecoins_tracked': 7,
+                      'usde_dominance_pct': 0.0,
+                      'usdc_dominance_pct': 1.88,
+                      'usdt_dominance_pct': 88.08,
+                      'dai_dominance_pct': 5.05,
+                      'frax_dominance_pct': 0.0,
+                      'usdg_dominance_pct': 0.0,
+                      'pyusd_dominance_pct': 0.0,
+                      'usdsc_dominance_pct': 0.0,
+                      'kaia_stablecoins_listed_by_defillama': 8,
+                      'featured': {'USDA': {'supply_usd': 7505190.56, 'change_7d_pct': 0.0},
+                                   'JPYC': {'supply_usd': 16562.84, 'change_7d_pct': -7.77},
+                                   'BUSD': {'supply_usd': 67506.08, 'change_7d_pct': 0.0},
+                                   'USDC': {'supply_usd': 2855021.2, 'change_7d_pct': -0.52},
+                                   'USDT': {'supply_usd': 133946690.34, 'change_7d_pct': -0.43},
+                                   'DAI': {'supply_usd': 7678077.95, 'change_7d_pct': -1.57}},
+                      'unpriced_stablecoins': [],
+                      'no_price_stablecoins': [{'symbol': 'USDA',
+                                                'supply_usd_at_peg': 7505190.56,
+                                                'share_pct': 4.94}],
+                      'depegged_stablecoins': [],
+                      'priced_stablecoin_supply_usd': 144563863.94,
+                      'top_stablecoins': [{'symbol': 'USDT',
+                                           'price_usd': 0.99895,
+                                           'supply_usd': 133946690.34,
+                                           'share_pct': 88.08,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': -0.43,
+                                           'change_30d_pct': -24.63},
+                                          {'symbol': 'DAI',
+                                           'price_usd': 1.000116494881642,
+                                           'supply_usd': 7678077.95,
+                                           'share_pct': 5.05,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': -1.57,
+                                           'change_30d_pct': -2.03},
+                                          {'symbol': 'USDA',
+                                           'price_usd': None,
+                                           'supply_usd': 7505190.56,
+                                           'share_pct': 4.94,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0},
+                                          {'symbol': 'USDC',
+                                           'price_usd': 0.9997391705,
+                                           'supply_usd': 2855021.2,
+                                           'share_pct': 1.88,
+                                           'change_1d_pct': -0.13,
+                                           'change_7d_pct': -0.52,
+                                           'change_30d_pct': -1.31},
+                                          {'symbol': 'BUSD',
+                                           'price_usd': 0.9997035432261889,
+                                           'supply_usd': 67506.08,
+                                           'share_pct': 0.04,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': -0.04}]},
+ 'kaia_yields': {'min_pool_tvl_usd': 1000000.0,
+                 'kaia_pools_total': 0,
+                 'kaia_pools_above_min_tvl': 0,
+                 'kaia_pools_below_min_tvl': 0,
+                 'data_note': "DefiLlama yields currently lists no Kaia pools (neither 'Kaia' nor legacy "
+                              "'Klaytn' is present in /pools, which covers 101 chains), so pool rankings and "
+                              'the TVL-weighted stablecoin APY are empty.',
+                 'below_min_tvl_note': None,
+                 'largest_kaia_pools_any_tvl': [],
+                 'top_pools_by_tvl': [],
+                 'top_stablecoin_pools_by_apy': [],
+                 'tvl_weighted_stablecoin_apy_pct': None,
+                 'best_stablecoin_pool': None,
+                 'projects': []},
+ 'summary': 'Kaia stablecoin supply $152.1M (-0.00% 1d, -0.47% 7d, -22.43% 30d; 7d net flow $-715.7k); USDC '
+            'dominance 1.88%, USDT dominance 88.08%, DAI dominance 5.05%, FRAX dominance 0.0%. Featured: '
+            'USDA $7.5M, JPYC $16.6k, BUSD $67.5k, USDC $2.9M, USDT $133.9M, DAI $7.7M. DefiLlama yields '
+            "currently lists no Kaia pools (neither 'Kaia' nor legacy 'Klaytn' is present in /pools, which "
+            'covers 101 chains), so pool rankings and the TVL-weighted stablecoin APY are empty.'}
+
+_KAIA_BR_EXAMPLE: dict = {'as_of': '2026-12-24T14:31:28+00:00',
+ 'chain': 'Kaia',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 152069054.5,
+                   'stablecoin_change_1d_pct': -0.0,
+                   'stablecoin_change_7d_pct': -0.47,
+                   'stablecoin_change_30d_pct': -22.43,
+                   'net_flow_7d_usd': -715683.51,
+                   'protocol_tvl_weighted_change_7d_pct': -1.4,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'kaia_chain': {'kaia_tvl_usd': 4635413.28,
+                'global_tvl_rank': 80,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60678444387.86,
+                'share_of_all_defi_tvl_pct': 0.008,
+                'chains_ranked_above': [{'chain': 'Waves', 'tvl_usd': 4980365.1},
+                                        {'chain': 'Osmosis', 'tvl_usd': 4723669.29}],
+                'chains_ranked_below': [{'chain': 'Bitcoincash', 'tvl_usd': 4123623.75},
+                                        {'chain': 'Tezos', 'tvl_usd': 4106743.19}],
+                'chains_with_positive_tvl': 276,
+                'rank_note': None},
+ 'top_protocols': {'leader': 'SuperEarn',
+                   'leader_share_pct': 51.71,
+                   'top3_share_pct': 70.72,
+                   'hhi': 2966.3,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'SuperEarn',
+                             'category': 'Yield',
+                             'kaia_tvl_usd': 9138629.84,
+                             'share_of_kaia_defi_pct': 51.71,
+                             'tvl_change_1d_pct': 0.17,
+                             'tvl_change_7d_pct': 1.24},
+                            {'protocol': 'KlaySwap V1',
+                             'category': 'Dexs',
+                             'kaia_tvl_usd': 1973029.11,
+                             'share_of_kaia_defi_pct': 11.16,
+                             'tvl_change_1d_pct': -4.26,
+                             'tvl_change_7d_pct': -11.99},
+                            {'protocol': 'Lair Finance',
+                             'category': 'Liquid Staking',
+                             'kaia_tvl_usd': 1385154.5,
+                             'share_of_kaia_defi_pct': 7.84,
+                             'tvl_change_1d_pct': -0.51,
+                             'tvl_change_7d_pct': -9.24}]},
+ 'stablecoins': {'total_kaia_stablecoin_supply_usd': 152069054.5,
+                 'total_change_1d_pct': -0.0,
+                 'total_change_7d_pct': -0.47,
+                 'total_change_30d_pct': -22.43,
+                 'net_flow_7d_usd': -715683.51,
+                 'usdsc_dominance_pct': 0.0,
+                 'usdc_dominance_pct': 1.88,
+                 'usdt_dominance_pct': 88.08,
+                 'dai_dominance_pct': 5.05,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDA': 7505190.56,
+                              'JPYC': 16562.84,
+                              'BUSD': 67506.08,
+                              'USDC': 2855021.2,
+                              'USDT': 133946690.34,
+                              'DAI': 7678077.95},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_kaia_pools_any_tvl': []},
+ 'agent_brief': 'Kaia holds $4.6M TVL, #80 among 426 chains (0.008% of all DeFi TVL). Kaia stablecoin supply '
+                'is $152.1M (-0.00% 1d, -0.47% 7d), signalling neutral; USDC dominance 1.88%, USDT dominance '
+                '88.08%. SuperEarn leads Kaia DeFi with 51.71% share (top-3 70.72%, HHI 2966.3, '
+                "highly_concentrated). DefiLlama yields currently lists no Kaia pools (neither 'Kaia' nor "
+                "legacy 'Klaytn' is present in /pools, which covers 101 chains), so pool rankings and the "
+                'TVL-weighted stablecoin APY are empty. Informational only; not financial advice.'}
+
+KAIA_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/kaia-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Kaia ecosystem size and structure: live Kaia chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Kaia DeFi protocols by Kaia TVL (SuperEarn, KlaySwap, "
+            "Lair Finance, DragonSwap, KLAYstation and others) with category, 1d/7d growth and share; protocol concentration "
+            "(HHI + top-3 share) and category breakdown. DefiLlama chain key 'Kaia' (protocols legacy key 'Klaytn') verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _KAIA_NO_PARAMS,
+        "output_example": _KAIA_TVL_EXAMPLE,
+        "tags": ["kaia", "klaytn", "kaia-chain", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/kaia-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Kaia stablecoin flows and yields: live Kaia stablecoin supply breakdown (USDT, "
+            "DAI, USDA, USDC, JPYC and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows "
+            "and USDT/USDC/DAI dominance; Kaia DeFi yield pools (TVL >= $1M plus largest_kaia_pools_any_tvl) by "
+            "TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for unpriced or depegged "
+            "stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _KAIA_NO_PARAMS,
+        "output_example": _KAIA_YS_EXAMPLE,
+        "tags": ["kaia", "klaytn", "stablecoins", "yields", "usdt"],
+    },
+    "/v1/kaia-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Kaia ecosystem call: structured agent brief combining the Kaia capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and Kaia yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _KAIA_NO_PARAMS,
+        "output_example": _KAIA_BR_EXAMPLE,
+        "tags": ["kaia", "klaytn", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**ALL_PRODUCTS, **KAIA_PRODUCTS}
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -1350,6 +1655,28 @@ async def v1_gnosis_ecosystem_brief() -> JSONResponse:
     return await _run_gnosis(gnosis_ecosystem_brief())
 
 
+async def _run_kaia(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/kaia-tvl-protocols")
+async def v1_kaia_tvl_protocols() -> JSONResponse:
+    return await _run_kaia(kaia_tvl_protocols())
+
+
+@app.get("/v1/kaia-yields-stablecoins")
+async def v1_kaia_yields_stablecoins() -> JSONResponse:
+    return await _run_kaia(kaia_yields_stablecoins())
+
+
+@app.get("/v1/kaia-ecosystem-brief")
+async def v1_kaia_ecosystem_brief() -> JSONResponse:
+    return await _run_kaia(kaia_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1362,6 +1689,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "gnosis_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in GNOSIS_PRODUCTS.items()},
+        "kaia_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in KAIA_PRODUCTS.items()},
     }
 
 
@@ -1425,6 +1753,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/tokenized-gold-tbills": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/rwa-allocation-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Gnosis Chain Ecosystem Intel]" for path, p in GNOSIS_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Kaia Ecosystem Intel]" for path, p in KAIA_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
