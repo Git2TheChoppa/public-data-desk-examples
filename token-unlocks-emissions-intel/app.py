@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import fdv_overhang_screener, unlock_shock_brief, upcoming_unlocks
 from seieco import sei_ecosystem_brief, sei_tvl_protocols, sei_yields_stablecoins
+from unichaineco import unichain_ecosystem_brief, unichain_tvl_protocols, unichain_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -584,7 +585,453 @@ SEI_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **SEI_PRODUCTS}
+
+# --- Milestone #58: Unichain Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_UNICHAIN_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_UNICHAIN_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:35:37+00:00',
+ 'chain': 'Unichain',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'unichain_chain': {'unichain_tvl_usd': 18456517.22,
+                    'global_tvl_rank': 51,
+                    'chains_ranked': 426,
+                    'all_chains_tvl_usd': 60600832248.15,
+                    'share_of_all_defi_tvl_pct': 0.03,
+                    'chains_ranked_above': [{'chain': 'Berachain', 'tvl_usd': 19053633.83},
+                                            {'chain': 'Morph', 'tvl_usd': 18703897.44}],
+                    'chains_ranked_below': [{'chain': 'Hedera', 'tvl_usd': 17715564.69},
+                                            {'chain': 'Elysium', 'tvl_usd': 16073761.68}],
+                    'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                                    {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                                    {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+                    'chains_with_positive_tvl': 274,
+                    'rank_note': None,
+                    'chain_key_note': 'DefiLlama chain key "Unichain"; verified live on DefiLlama /v2/chains, '
+                                      'protocols and stablecoins.'},
+ 'unichain_defi': {'unichain_defi_protocols_count': 49,
+                   'unichain_protocols_listed_by_defillama': 66,
+                   'data_note': None,
+                   'sum_unichain_defi_protocol_tvl_usd': 21060808.81,
+                   'top_protocols': [{'rank': 1,
+                                      'protocol': 'Uniswap V3',
+                                      'slug': 'uniswap-v3',
+                                      'category': 'Dexs',
+                                      'parent_protocol': 'parent#uniswap',
+                                      'unichain_tvl_usd': 9024108.11,
+                                      'share_of_unichain_defi_pct': 42.85,
+                                      'tvl_change_1d_pct': 2.04,
+                                      'tvl_change_7d_pct': 6.83,
+                                      'overlaps_underlying': False},
+                                     {'rank': 2,
+                                      'protocol': 'Uniswap V4',
+                                      'slug': 'uniswap-v4',
+                                      'category': 'Dexs',
+                                      'parent_protocol': 'parent#uniswap',
+                                      'unichain_tvl_usd': 7325189.5,
+                                      'share_of_unichain_defi_pct': 34.78,
+                                      'tvl_change_1d_pct': 3.42,
+                                      'tvl_change_7d_pct': 5.3,
+                                      'overlaps_underlying': False},
+                                     {'rank': 3,
+                                      'protocol': 'alphagrowth',
+                                      'slug': 'alphagrowth',
+                                      'category': 'Risk Curators',
+                                      'parent_protocol': None,
+                                      'unichain_tvl_usd': 1486359.17,
+                                      'share_of_unichain_defi_pct': 7.06,
+                                      'tvl_change_1d_pct': 0.62,
+                                      'tvl_change_7d_pct': 6.06,
+                                      'overlaps_underlying': True},
+                                     {'rank': 4,
+                                      'protocol': 'Euler V2',
+                                      'slug': 'euler-v2',
+                                      'category': 'Lending',
+                                      'parent_protocol': 'parent#euler',
+                                      'unichain_tvl_usd': 1030474.61,
+                                      'share_of_unichain_defi_pct': 4.89,
+                                      'tvl_change_1d_pct': 0.47,
+                                      'tvl_change_7d_pct': 0.43,
+                                      'overlaps_underlying': False},
+                                     {'rank': 5,
+                                      'protocol': 'Aegis Markets',
+                                      'slug': 'aegis-markets',
+                                      'category': 'Liquidity Manager',
+                                      'parent_protocol': None,
+                                      'unichain_tvl_usd': 821516.67,
+                                      'share_of_unichain_defi_pct': 3.9,
+                                      'tvl_change_1d_pct': 2.25,
+                                      'tvl_change_7d_pct': 6.41,
+                                      'overlaps_underlying': False}],
+                   'concentration': {'hhi': 3144.9,
+                                     'hhi_label': 'highly_concentrated',
+                                     'top3_share_pct': 84.69,
+                                     'leader': 'Uniswap V3',
+                                     'leader_share_pct': 42.85,
+                                     'basis': 'share of summed Unichain TVL across DeFi protocols (excludes CEX/Bridge '
+                                              'categories)'},
+                   'tvl_weighted_change_1d_pct': 2.3,
+                   'tvl_weighted_change_7d_pct': 5.74,
+                   'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                  'momentum proxy.',
+                   'category_breakdown': [{'category': 'Dexs', 'unichain_tvl_usd': 16496350.41, 'share_pct': 78.33},
+                                          {'category': 'Lending', 'unichain_tvl_usd': 1823034.55, 'share_pct': 8.66},
+                                          {'category': 'Risk Curators',
+                                           'unichain_tvl_usd': 1653317.81,
+                                           'share_pct': 7.85},
+                                          {'category': 'Liquidity Manager',
+                                           'unichain_tvl_usd': 823444.67,
+                                           'share_pct': 3.91},
+                                          {'category': 'Cross Chain Bridge',
+                                           'unichain_tvl_usd': 84168.98,
+                                           'share_pct': 0.4}],
+                   'non_defi_context': [{'protocol': 'OKX', 'category': 'CEX', 'unichain_tvl_usd': 65885681.5},
+                                        {'protocol': 'LayerZero V2',
+                                         'category': 'Bridge',
+                                         'unichain_tvl_usd': 68773.21},
+                                        {'protocol': 't3rn Bridge', 'category': 'Bridge', 'unichain_tvl_usd': 0.1}]},
+ 'summary': 'Unichain chain TVL is $18.5M, rank #51 of 426 chains (0.03% of all-chain DeFi TVL). Top Unichain DeFi '
+            'protocols: Uniswap V3 $9.0M, Uniswap V4 $7.3M, alphagrowth $1.5M. Top-3 share 84.69%, HHI 3144.9 '
+            '(highly_concentrated); TVL-weighted protocol change +2.30% 1d / +5.74% 7d.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+_UNICHAIN_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:35:38+00:00',
+ 'chain': 'Unichain',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'unichain_stablecoins': {'total_unichain_stablecoin_supply_usd': 89507641.73,
+                          'total_change_1d_pct': 0.49,
+                          'total_change_7d_pct': 6.39,
+                          'total_change_30d_pct': 90.56,
+                          'net_flow_1d_usd': 437008.14,
+                          'net_flow_7d_usd': 5379934.82,
+                          'net_flow_30d_usd': 42536950.53,
+                          'usd_pegged_supply_usd': 89507641.73,
+                          'stablecoins_tracked': 8,
+                          'usde_dominance_pct': 0.0,
+                          'usdc_dominance_pct': 22.39,
+                          'usdt_dominance_pct': 77.6,
+                          'dai_dominance_pct': 0.0,
+                          'frax_dominance_pct': 0.0,
+                          'dominance_note': 'Shares of total Unichain stablecoin supply (USD value, incl. any non-USD '
+                                            'pegs). USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                            'USDT0 if listed separately.',
+                          'unichain_stablecoins_listed_by_defillama': 8,
+                          'featured': {'USDC': {'symbol': 'USDC',
+                                                'name': 'USD Coin',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.9997691759999998,
+                                                'supply_usd': 20039225.16,
+                                                'share_pct': 22.39,
+                                                'change_1d_pct': 0.84,
+                                                'change_7d_pct': 6.14,
+                                                'change_30d_pct': 9.9},
+                                       'USDT': {'symbol': 'USDT',
+                                                'name': 'Tether',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.99898,
+                                                'supply_usd': 69461912.89,
+                                                'share_pct': 77.6,
+                                                'change_1d_pct': 0.39,
+                                                'change_7d_pct': 6.47,
+                                                'change_30d_pct': 141.77},
+                                       'DAI': {'symbol': 'DAI',
+                                               'name': 'Dai',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 1.0000303023169483,
+                                               'supply_usd': 4359.01,
+                                               'share_pct': 0.0,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': -1.78}},
+                          'unpriced_stablecoins': [],
+                          'no_price_stablecoins': [],
+                          'depegged_stablecoins': [],
+                          'priced_stablecoin_supply_usd': 89507641.73,
+                          'data_quality_note': 'DefiLlama reports Unichain circulating supply at peg value. Assets '
+                                               'with price_usd null (if any) and deeply depegged assets (price < '
+                                               '$0.90) are still counted at peg value in '
+                                               'total_unichain_stablecoin_supply_usd; priced_stablecoin_supply_usd '
+                                               'excludes assets with no price.',
+                          'top_stablecoins': [{'symbol': 'USDT',
+                                               'name': 'Tether',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.99898,
+                                               'supply_usd': 69461912.89,
+                                               'share_pct': 77.6,
+                                               'change_1d_pct': 0.39,
+                                               'change_7d_pct': 6.47,
+                                               'change_30d_pct': 141.77},
+                                              {'symbol': 'USDC',
+                                               'name': 'USD Coin',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.9997691759999998,
+                                               'supply_usd': 20039225.16,
+                                               'share_pct': 22.39,
+                                               'change_1d_pct': 0.84,
+                                               'change_7d_pct': 6.14,
+                                               'change_30d_pct': 9.9},
+                                              {'symbol': 'DAI',
+                                               'name': 'Dai',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 1.0000303023169483,
+                                               'supply_usd': 4359.01,
+                                               'share_pct': 0.0,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 0.0,
+                                               'change_30d_pct': -1.78},
+                                              {'symbol': 'FRXUSD',
+                                               'name': 'Frax USD',
+                                               'peg_type': 'peggedUSD',
+                                               'price_usd': 0.9999437116998189,
+                                               'supply_usd': 1824.25,
+                                               'share_pct': 0.0,
+                                               'change_1d_pct': 0.0,
+                                               'change_7d_pct': 4.34,
+                                               'change_30d_pct': 4.34}],
+                          'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'unichain_yields': {'min_pool_tvl_usd': 1000000.0,
+                     'unichain_pools_total': 24,
+                     'unichain_pools_above_min_tvl': 3,
+                     'unichain_pools_below_min_tvl': 21,
+                     'data_note': None,
+                     'below_min_tvl_note': None,
+                     'largest_unichain_pools_any_tvl': [{'project': 'uniswap-v4',
+                                                         'symbol': 'ETH-USDC',
+                                                         'pool_meta': '0.05%',
+                                                         'pool_id': '9b6ab030-0d7a-4a13-8b6a-ca5045071d7a',
+                                                         'tvl_usd': 2483916.0,
+                                                         'apy_pct': 14.924,
+                                                         'apy_base_pct': 14.924,
+                                                         'apy_reward_pct': None,
+                                                         'apy_mean_30d_pct': 15.466,
+                                                         'stablecoin': False,
+                                                         'il_risk': 'yes'},
+                                                        {'project': 'uniswap-v4',
+                                                         'symbol': 'ETH-WBTC',
+                                                         'pool_meta': 'Dynamic fee (hook)',
+                                                         'pool_id': '8af2800a-b820-5f24-b8a0-c7836ba971da',
+                                                         'tvl_usd': 1387201.0,
+                                                         'apy_pct': 1.848,
+                                                         'apy_base_pct': 1.848,
+                                                         'apy_reward_pct': None,
+                                                         'apy_mean_30d_pct': 2.151,
+                                                         'stablecoin': False,
+                                                         'il_risk': 'yes'}],
+                     'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                     '$1M; largest_unichain_pools_any_tvl lists the biggest Unichain pools regardless '
+                                     'of size.',
+                     'top_pools_by_tvl': [{'project': 'uniswap-v4',
+                                           'symbol': 'ETH-USDC',
+                                           'pool_meta': '0.05%',
+                                           'pool_id': '9b6ab030-0d7a-4a13-8b6a-ca5045071d7a',
+                                           'tvl_usd': 2483916.0,
+                                           'apy_pct': 14.924,
+                                           'apy_base_pct': 14.924,
+                                           'apy_reward_pct': None,
+                                           'apy_mean_30d_pct': 15.466,
+                                           'stablecoin': False,
+                                           'il_risk': 'yes'},
+                                          {'project': 'uniswap-v4',
+                                           'symbol': 'ETH-WBTC',
+                                           'pool_meta': 'Dynamic fee (hook)',
+                                           'pool_id': '8af2800a-b820-5f24-b8a0-c7836ba971da',
+                                           'tvl_usd': 1387201.0,
+                                           'apy_pct': 1.848,
+                                           'apy_base_pct': 1.848,
+                                           'apy_reward_pct': None,
+                                           'apy_mean_30d_pct': 2.151,
+                                           'stablecoin': False,
+                                           'il_risk': 'yes'}],
+                     'top_stablecoin_pools_by_apy': [],
+                     'tvl_weighted_stablecoin_apy_pct': None,
+                     'best_stablecoin_pool': None,
+                     'projects': [{'project': 'uniswap-v4',
+                                   'pools_above_min_tvl': 3,
+                                   'tvl_usd': 5238713.0,
+                                   'best_stable_apy_pct': None}]},
+ 'summary': 'Unichain stablecoin supply $89.5M (+0.49% 1d, +6.39% 7d, +90.56% 30d; 7d net flow $5.4M); USDC dominance '
+            '22.39%, USDT dominance 77.6%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDC $20.0M, USDT '
+            '$69.5M, DAI $4.4k. 3 Unichain pools with TVL >= $1M; TVL-weighted stablecoin APY n/a.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+_UNICHAIN_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:35:38+00:00',
+ 'chain': 'Unichain',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 89507641.73,
+                   'stablecoin_change_1d_pct': 0.49,
+                   'stablecoin_change_7d_pct': 6.39,
+                   'stablecoin_change_30d_pct': 90.56,
+                   'net_flow_7d_usd': 5379934.82,
+                   'protocol_tvl_weighted_change_7d_pct': 5.74,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'unichain_chain': {'unichain_tvl_usd': 18456517.22,
+                    'global_tvl_rank': 51,
+                    'chains_ranked': 426,
+                    'all_chains_tvl_usd': 60600832248.15,
+                    'share_of_all_defi_tvl_pct': 0.03,
+                    'chains_ranked_above': [{'chain': 'Berachain', 'tvl_usd': 19053633.83},
+                                            {'chain': 'Morph', 'tvl_usd': 18703897.44}],
+                    'chains_ranked_below': [{'chain': 'Hedera', 'tvl_usd': 17715564.69},
+                                            {'chain': 'Elysium', 'tvl_usd': 16073761.68}],
+                    'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                                    {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                                    {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+                    'chains_with_positive_tvl': 274,
+                    'rank_note': None,
+                    'chain_key_note': 'DefiLlama chain key "Unichain"; verified live on DefiLlama /v2/chains, '
+                                      'protocols and stablecoins.'},
+ 'top_protocols': {'leader': 'Uniswap V3',
+                   'leader_share_pct': 42.85,
+                   'top3_share_pct': 84.69,
+                   'hhi': 3144.9,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Uniswap V3',
+                             'category': 'Dexs',
+                             'unichain_tvl_usd': 9024108.11,
+                             'share_of_unichain_defi_pct': 42.85,
+                             'tvl_change_1d_pct': 2.04,
+                             'tvl_change_7d_pct': 6.83},
+                            {'protocol': 'Uniswap V4',
+                             'category': 'Dexs',
+                             'unichain_tvl_usd': 7325189.5,
+                             'share_of_unichain_defi_pct': 34.78,
+                             'tvl_change_1d_pct': 3.42,
+                             'tvl_change_7d_pct': 5.3},
+                            {'protocol': 'alphagrowth',
+                             'category': 'Risk Curators',
+                             'unichain_tvl_usd': 1486359.17,
+                             'share_of_unichain_defi_pct': 7.06,
+                             'tvl_change_1d_pct': 0.62,
+                             'tvl_change_7d_pct': 6.06},
+                            {'protocol': 'Euler V2',
+                             'category': 'Lending',
+                             'unichain_tvl_usd': 1030474.61,
+                             'share_of_unichain_defi_pct': 4.89,
+                             'tvl_change_1d_pct': 0.47,
+                             'tvl_change_7d_pct': 0.43}]},
+ 'stablecoins': {'total_unichain_stablecoin_supply_usd': 89507641.73,
+                 'total_change_1d_pct': 0.49,
+                 'total_change_7d_pct': 6.39,
+                 'total_change_30d_pct': 90.56,
+                 'net_flow_7d_usd': 5379934.82,
+                 'usdc_dominance_pct': 22.39,
+                 'usdt_dominance_pct': 77.6,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDC': 20039225.16, 'USDT': 69461912.89, 'DAI': 4359.01},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [{'project': 'uniswap-v4',
+                                      'symbol': 'ETH-USDC',
+                                      'pool_meta': '0.05%',
+                                      'pool_id': '9b6ab030-0d7a-4a13-8b6a-ca5045071d7a',
+                                      'tvl_usd': 2483916.0,
+                                      'apy_pct': 14.924,
+                                      'apy_base_pct': 14.924,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 15.466,
+                                      'stablecoin': False,
+                                      'il_risk': 'yes'},
+                                     {'project': 'uniswap-v4',
+                                      'symbol': 'ETH-WBTC',
+                                      'pool_meta': 'Dynamic fee (hook)',
+                                      'pool_id': '8af2800a-b820-5f24-b8a0-c7836ba971da',
+                                      'tvl_usd': 1387201.0,
+                                      'apy_pct': 1.848,
+                                      'apy_base_pct': 1.848,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 2.151,
+                                      'stablecoin': False,
+                                      'il_risk': 'yes'}],
+                'largest_unichain_pools_any_tvl': [{'project': 'uniswap-v4',
+                                                    'symbol': 'ETH-USDC',
+                                                    'pool_meta': '0.05%',
+                                                    'pool_id': '9b6ab030-0d7a-4a13-8b6a-ca5045071d7a',
+                                                    'tvl_usd': 2483916.0,
+                                                    'apy_pct': 14.924,
+                                                    'apy_base_pct': 14.924,
+                                                    'apy_reward_pct': None,
+                                                    'apy_mean_30d_pct': 15.466,
+                                                    'stablecoin': False,
+                                                    'il_risk': 'yes'},
+                                                   {'project': 'uniswap-v4',
+                                                    'symbol': 'ETH-WBTC',
+                                                    'pool_meta': 'Dynamic fee (hook)',
+                                                    'pool_id': '8af2800a-b820-5f24-b8a0-c7836ba971da',
+                                                    'tvl_usd': 1387201.0,
+                                                    'apy_pct': 1.848,
+                                                    'apy_base_pct': 1.848,
+                                                    'apy_reward_pct': None,
+                                                    'apy_mean_30d_pct': 2.151,
+                                                    'stablecoin': False,
+                                                    'il_risk': 'yes'}]},
+ 'agent_brief': 'Unichain holds $18.5M TVL, #51 among 426 chains (0.03% of all DeFi TVL). Unichain stablecoin supply '
+                'is $89.5M (+0.49% 1d, +6.39% 7d), signalling inflows; USDC dominance 22.39%, USDT dominance 77.6%, '
+                'DAI dominance 0.0%, FRAX dominance 0.0%. Uniswap V3 leads Unichain DeFi with 42.85% share (top-3 '
+                '84.69%, HHI 3144.9, highly_concentrated). No Unichain stablecoin pools with TVL >= $1M and positive '
+                'APY are currently listed. Informational only; not financial advice.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+
+UNICHAIN_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/unichain-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Unichain ecosystem size and structure: live Unichain chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Unichain DeFi protocols by Unichain TVL (Uniswap V3, "
+            "Uniswap V4, alphagrowth, Euler V2, Aegis Markets and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. DefiLlama chain key 'Unichain' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _UNICHAIN_NO_PARAMS,
+        "output_example": _UNICHAIN_TVL_EXAMPLE,
+        "tags": ["unichain", "unichain-network", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/unichain-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Unichain stablecoin flows and yields: live Unichain stablecoin supply breakdown (USDT "
+            "(incl. USDT0), USDC, DAI, FRXUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and "
+            "dominance; top Unichain DeFi yield pools (TVL >= $1M plus largest_unichain_pools_any_tvl) by TVL and top "
+            "stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for "
+            "unpriced or depegged stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _UNICHAIN_NO_PARAMS,
+        "output_example": _UNICHAIN_YS_EXAMPLE,
+        "tags": ["unichain", "unichain-network", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/unichain-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Unichain ecosystem call: structured agent brief combining the Unichain capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Unichain yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _UNICHAIN_NO_PARAMS,
+        "output_example": _UNICHAIN_BR_EXAMPLE,
+        "tags": ["unichain", "unichain-network", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **SEI_PRODUCTS, **UNICHAIN_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -698,6 +1145,28 @@ async def v1_sei_ecosystem_brief() -> JSONResponse:
     return await _run_sei(sei_ecosystem_brief())
 
 
+async def _run_unichain(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/unichain-tvl-protocols")
+async def v1_unichain_tvl_protocols() -> JSONResponse:
+    return await _run_unichain(unichain_tvl_protocols())
+
+
+@app.get("/v1/unichain-yields-stablecoins")
+async def v1_unichain_yields_stablecoins() -> JSONResponse:
+    return await _run_unichain(unichain_yields_stablecoins())
+
+
+@app.get("/v1/unichain-ecosystem-brief")
+async def v1_unichain_ecosystem_brief() -> JSONResponse:
+    return await _run_unichain(unichain_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -710,6 +1179,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "sei_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in SEI_PRODUCTS.items()},
+        "unichain_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in UNICHAIN_PRODUCTS.items()},
     }
 
 
@@ -772,6 +1242,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/fdv-overhang-screener": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/unlock-shock-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Sei Ecosystem Intel]" for path, p in SEI_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Unichain Ecosystem Intel]" for path, p in UNICHAIN_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
