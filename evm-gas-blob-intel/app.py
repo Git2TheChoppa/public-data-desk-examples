@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from inkeco import ink_ecosystem_brief, ink_tvl_protocols, ink_yields_stablecoins
 from opeco import optimism_ecosystem_brief, optimism_tvl_protocols, optimism_yields_stablecoins
 from scanner import execution_cost_brief, l1_gas_blobs, l2_fee_comparison
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
@@ -1140,7 +1141,414 @@ OP_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **OP_PRODUCTS}
+
+
+# --- Milestone #60: Ink Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit (yields example also omits verbose note fields and
+# pool_id); live responses return the full lists and fields.
+_INK_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+_INK_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:56:47+00:00',
+ 'chain': 'Ink',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'ink_chain': {'ink_tvl_usd': 152158837.25,
+               'global_tvl_rank': 22,
+               'chains_ranked': 426,
+               'all_chains_tvl_usd': 60600832248.15,
+               'share_of_all_defi_tvl_pct': 0.251,
+               'chains_ranked_above': [{'chain': 'Provenance', 'tvl_usd': 200072336.63},
+                                       {'chain': 'Stellar', 'tvl_usd': 179861800.0}],
+               'chains_ranked_below': [{'chain': 'Near', 'tvl_usd': 107688564.31},
+                                       {'chain': 'Pharos', 'tvl_usd': 101164015.59}],
+               'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                               {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                               {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+               'chains_with_positive_tvl': 274,
+               'rank_note': None,
+               'chain_key_note': 'DefiLlama chain key "Ink"; verified live on DefiLlama /v2/chains, protocols and '
+                                 'stablecoins.'},
+ 'ink_defi': {'ink_defi_protocols_count': 36,
+              'ink_protocols_listed_by_defillama': 41,
+              'data_note': None,
+              'sum_ink_defi_protocol_tvl_usd': 1455712705.18,
+              'top_protocols': [{'rank': 1,
+                                 'protocol': 'Veda',
+                                 'category': 'Onchain Capital Allocator',
+                                 'ink_tvl_usd': 644344624.16,
+                                 'share_of_ink_defi_pct': 44.26,
+                                 'tvl_change_1d_pct': 2.14,
+                                 'tvl_change_7d_pct': 8.34,
+                                 'overlaps_underlying': True},
+                                {'rank': 2,
+                                 'protocol': 'Sentora Curator',
+                                 'category': 'Risk Curators',
+                                 'ink_tvl_usd': 641721494.51,
+                                 'share_of_ink_defi_pct': 44.08,
+                                 'tvl_change_1d_pct': 0.46,
+                                 'tvl_change_7d_pct': 4.03,
+                                 'overlaps_underlying': True},
+                                {'rank': 3,
+                                 'protocol': 'Tydro',
+                                 'category': 'Lending',
+                                 'ink_tvl_usd': 100510058.94,
+                                 'share_of_ink_defi_pct': 6.9,
+                                 'tvl_change_1d_pct': 1.17,
+                                 'tvl_change_7d_pct': None,
+                                 'overlaps_underlying': False},
+                                {'rank': 4,
+                                 'protocol': 'Nado Spot',
+                                 'category': 'Dexs',
+                                 'ink_tvl_usd': 38848860.47,
+                                 'share_of_ink_defi_pct': 2.67,
+                                 'tvl_change_1d_pct': -0.54,
+                                 'tvl_change_7d_pct': -1.55,
+                                 'overlaps_underlying': False},
+                                {'rank': 5,
+                                 'protocol': 'Avant avkBTC',
+                                 'category': 'Onchain Capital Allocator',
+                                 'ink_tvl_usd': 11023861.49,
+                                 'share_of_ink_defi_pct': 0.76,
+                                 'tvl_change_1d_pct': 3.77,
+                                 'tvl_change_7d_pct': None,
+                                 'overlaps_underlying': True}],
+              'concentration': {'hhi': 3958.4,
+                                'hhi_label': 'highly_concentrated',
+                                'top3_share_pct': 95.25,
+                                'leader': 'Veda',
+                                'leader_share_pct': 44.26,
+                                'basis': 'share of summed Ink TVL across DeFi protocols (excludes CEX/Bridge '
+                                         'categories)'},
+              'tvl_weighted_change_1d_pct': 1.29,
+              'tvl_weighted_change_7d_pct': 5.97,
+              'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                             'momentum proxy.',
+              'category_breakdown': [{'category': 'Onchain Capital Allocator',
+                                      'ink_tvl_usd': 655368485.66,
+                                      'share_pct': 45.02},
+                                     {'category': 'Risk Curators', 'ink_tvl_usd': 641721494.51, 'share_pct': 44.08},
+                                     {'category': 'Lending', 'ink_tvl_usd': 100510760.78, 'share_pct': 6.9},
+                                     {'category': 'Dexs', 'ink_tvl_usd': 51978359.87, 'share_pct': 3.57}],
+              'non_defi_context': [{'protocol': 'LayerZero V2', 'category': 'Bridge', 'ink_tvl_usd': 97775.17}]},
+ 'summary': 'Ink chain TVL is $152.2M, rank #22 of 426 chains (0.251% of all-chain DeFi TVL). Top Ink DeFi protocols: '
+            'Veda $644.3M, Sentora Curator $641.7M, Tydro $100.5M. Top-3 share 95.25%, HHI 3958.4 '
+            '(highly_concentrated); TVL-weighted protocol change +1.29% 1d / +5.97% 7d.'}
+
+_INK_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:56:48+00:00',
+ 'chain': 'Ink',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'ink_stablecoins': {'total_ink_stablecoin_supply_usd': 744074294.8,
+                     'total_change_1d_pct': 0.4,
+                     'total_change_7d_pct': -2.77,
+                     'total_change_30d_pct': 38.05,
+                     'net_flow_1d_usd': 2995076.72,
+                     'net_flow_7d_usd': -21217289.48,
+                     'net_flow_30d_usd': 205086611.8,
+                     'usd_pegged_supply_usd': 720974443.18,
+                     'stablecoins_tracked': 12,
+                     'usde_dominance_pct': 75.63,
+                     'usdc_dominance_pct': 6.6,
+                     'usdt_dominance_pct': 8.99,
+                     'dai_dominance_pct': 0.0,
+                     'frax_dominance_pct': 0.0,
+                     'usdg_dominance_pct': 5.51,
+                     'pyusd_dominance_pct': 0.13,
+                     'ink_stablecoins_listed_by_defillama': 12,
+                     'featured': {'USDC': {'symbol': 'USDC',
+                                           'supply_usd': 49107644.38,
+                                           'share_pct': 6.6,
+                                           'change_7d_pct': -21.24},
+                                  'USDT': {'symbol': 'USDT',
+                                           'supply_usd': 66922839.3,
+                                           'share_pct': 8.99,
+                                           'change_7d_pct': -12.24},
+                                  'USDG': {'symbol': 'USDG',
+                                           'supply_usd': 40998884.73,
+                                           'share_pct': 5.51,
+                                           'change_7d_pct': 0.13},
+                                  'USDE': {'symbol': 'USDe',
+                                           'supply_usd': 562741541.21,
+                                           'share_pct': 75.63,
+                                           'change_7d_pct': -0.2}},
+                     'unpriced_stablecoins': [],
+                     'no_price_stablecoins': [],
+                     'depegged_stablecoins': [],
+                     'priced_stablecoin_supply_usd': 744074294.8,
+                     'top_stablecoins': [{'symbol': 'USDe',
+                                          'price_usd': 0.9997691759999998,
+                                          'supply_usd': 562741541.21,
+                                          'share_pct': 75.63,
+                                          'change_1d_pct': 0.0,
+                                          'change_7d_pct': -0.2,
+                                          'change_30d_pct': 141.92},
+                                         {'symbol': 'USDT',
+                                          'price_usd': 0.99898,
+                                          'supply_usd': 66922839.3,
+                                          'share_pct': 8.99,
+                                          'change_1d_pct': -0.52,
+                                          'change_7d_pct': -12.24,
+                                          'change_30d_pct': -10.19},
+                                         {'symbol': 'USDC',
+                                          'price_usd': 0.9997691759999998,
+                                          'supply_usd': 49107644.38,
+                                          'share_pct': 6.6,
+                                          'change_1d_pct': 7.15,
+                                          'change_7d_pct': -21.24,
+                                          'change_30d_pct': -72.53},
+                                         {'symbol': 'USDG',
+                                          'price_usd': 0.9999689699999998,
+                                          'supply_usd': 40998884.73,
+                                          'share_pct': 5.51,
+                                          'change_1d_pct': 0.12,
+                                          'change_7d_pct': 0.13,
+                                          'change_30d_pct': -22.16}]},
+ 'ink_yields': {'min_pool_tvl_usd': 1000000.0,
+                'ink_pools_total': 29,
+                'ink_pools_above_min_tvl': 11,
+                'ink_pools_below_min_tvl': 18,
+                'data_note': None,
+                'below_min_tvl_note': None,
+                'largest_ink_pools_any_tvl': [{'project': 'tydro',
+                                               'symbol': 'USDE',
+                                               'pool_meta': None,
+                                               'tvl_usd': 562708885.0,
+                                               'apy_pct': 0.0,
+                                               'stablecoin': True},
+                                              {'project': 'veda',
+                                               'symbol': 'SENTORABTC',
+                                               'pool_meta': 'Kraken DeFi Earn Advanced Strategies BTC',
+                                               'tvl_usd': 396069467.0,
+                                               'apy_pct': 1.368,
+                                               'stablecoin': False}],
+                'top_pools_by_tvl': [{'project': 'tydro',
+                                      'symbol': 'USDE',
+                                      'pool_meta': None,
+                                      'tvl_usd': 562708885.0,
+                                      'apy_pct': 0.0,
+                                      'stablecoin': True},
+                                     {'project': 'veda',
+                                      'symbol': 'SENTORABTC',
+                                      'pool_meta': 'Kraken DeFi Earn Advanced Strategies BTC',
+                                      'tvl_usd': 396069467.0,
+                                      'apy_pct': 1.368,
+                                      'stablecoin': False},
+                                     {'project': 'veda',
+                                      'symbol': 'SENTORAUSDC',
+                                      'pool_meta': 'Kraken DeFi Earn Advanced Strategies USDC',
+                                      'tvl_usd': 182404532.0,
+                                      'apy_pct': 5.642,
+                                      'stablecoin': True}],
+                'top_stablecoin_pools_by_apy': [{'project': 'veda',
+                                                 'symbol': 'BALANCEDUSDC',
+                                                 'pool_meta': 'Kraken DeFi Earn Balanced Yield USDC',
+                                                 'tvl_usd': 34293096.0,
+                                                 'apy_pct': 6.256,
+                                                 'stablecoin': True},
+                                                {'project': 'veda',
+                                                 'symbol': 'SENTORAUSDC',
+                                                 'pool_meta': 'Kraken DeFi Earn Advanced Strategies USDC',
+                                                 'tvl_usd': 182404532.0,
+                                                 'apy_pct': 5.642,
+                                                 'stablecoin': True}],
+                'tvl_weighted_stablecoin_apy_pct': 5.096,
+                'best_stablecoin_pool': {'project': 'veda',
+                                         'symbol': 'BALANCEDUSDC',
+                                         'pool_meta': 'Kraken DeFi Earn Balanced Yield USDC',
+                                         'tvl_usd': 34293096.0,
+                                         'apy_pct': 6.256,
+                                         'stablecoin': True},
+                'projects': [{'project': 'tydro',
+                              'pools_above_min_tvl': 6,
+                              'tvl_usd': 644359871.0,
+                              'best_stable_apy_pct': 3.449},
+                             {'project': 'veda',
+                              'pools_above_min_tvl': 4,
+                              'tvl_usd': 642336009.0,
+                              'best_stable_apy_pct': 6.256},
+                             {'project': 'apollo-diversified-credit-securitize-fund',
+                              'pools_above_min_tvl': 1,
+                              'tvl_usd': 7993034.0,
+                              'best_stable_apy_pct': None}]},
+ 'summary': 'Ink stablecoin supply $744.1M (+0.40% 1d, -2.77% 7d, +38.05% 30d; 7d net flow $-21.2M); USDC dominance '
+            '6.6%, USDT dominance 8.99%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDC $49.1M, USDT $66.9M, '
+            'USDG $41.0M, USDE $562.7M, PYUSD $999.4k, GHO $203.8k, FRXUSD $149.34, RLUSD $139.01. 11 Ink pools with '
+            'TVL >= $1M; TVL-weighted stablecoin APY 5.096%; best stablecoin pool veda BALANCEDUSDC at 6.256% APY '
+            '($34.3M).'}
+
+_INK_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:56:48+00:00',
+ 'chain': 'Ink',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 744074294.8,
+                   'stablecoin_change_1d_pct': 0.4,
+                   'stablecoin_change_7d_pct': -2.77,
+                   'stablecoin_change_30d_pct': 38.05,
+                   'net_flow_7d_usd': -21217289.48,
+                   'protocol_tvl_weighted_change_7d_pct': 5.97,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'ink_chain': {'ink_tvl_usd': 152158837.25,
+               'global_tvl_rank': 22,
+               'chains_ranked': 426,
+               'all_chains_tvl_usd': 60600832248.15,
+               'share_of_all_defi_tvl_pct': 0.251,
+               'chains_ranked_above': [{'chain': 'Provenance', 'tvl_usd': 200072336.63},
+                                       {'chain': 'Stellar', 'tvl_usd': 179861800.0}],
+               'chains_ranked_below': [{'chain': 'Near', 'tvl_usd': 107688564.31},
+                                       {'chain': 'Pharos', 'tvl_usd': 101164015.59}],
+               'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                               {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                               {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+               'chains_with_positive_tvl': 274,
+               'rank_note': None,
+               'chain_key_note': 'DefiLlama chain key "Ink"; verified live on DefiLlama /v2/chains, protocols and '
+                                 'stablecoins.'},
+ 'top_protocols': {'leader': 'Veda',
+                   'leader_share_pct': 44.26,
+                   'top3_share_pct': 95.25,
+                   'hhi': 3958.4,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'Veda',
+                             'category': 'Onchain Capital Allocator',
+                             'ink_tvl_usd': 644344624.16,
+                             'share_of_ink_defi_pct': 44.26,
+                             'tvl_change_1d_pct': 2.14,
+                             'tvl_change_7d_pct': 8.34},
+                            {'protocol': 'Sentora Curator',
+                             'category': 'Risk Curators',
+                             'ink_tvl_usd': 641721494.51,
+                             'share_of_ink_defi_pct': 44.08,
+                             'tvl_change_1d_pct': 0.46,
+                             'tvl_change_7d_pct': 4.03},
+                            {'protocol': 'Tydro',
+                             'category': 'Lending',
+                             'ink_tvl_usd': 100510058.94,
+                             'share_of_ink_defi_pct': 6.9,
+                             'tvl_change_1d_pct': 1.17,
+                             'tvl_change_7d_pct': None}]},
+ 'stablecoins': {'total_ink_stablecoin_supply_usd': 744074294.8,
+                 'total_change_1d_pct': 0.4,
+                 'total_change_7d_pct': -2.77,
+                 'total_change_30d_pct': 38.05,
+                 'net_flow_7d_usd': -21217289.48,
+                 'usdc_dominance_pct': 6.6,
+                 'usdt_dominance_pct': 8.99,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDC': 49107644.38, 'USDT': 66922839.3, 'USDG': 40998884.73, 'USDE': 562741541.21},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 5.096,
+                'best_stablecoin_pool': {'project': 'veda',
+                                         'symbol': 'BALANCEDUSDC',
+                                         'pool_meta': 'Kraken DeFi Earn Balanced Yield USDC',
+                                         'tvl_usd': 34293096.0,
+                                         'apy_pct': 6.256,
+                                         'apy_mean_30d_pct': 4.649,
+                                         'stablecoin': True},
+                'top_stablecoin_pools_by_apy': [{'project': 'veda',
+                                                 'symbol': 'BALANCEDUSDC',
+                                                 'pool_meta': 'Kraken DeFi Earn Balanced Yield USDC',
+                                                 'tvl_usd': 34293096.0,
+                                                 'apy_pct': 6.256,
+                                                 'apy_mean_30d_pct': 4.649,
+                                                 'stablecoin': True},
+                                                {'project': 'veda',
+                                                 'symbol': 'SENTORAUSDC',
+                                                 'pool_meta': 'Kraken DeFi Earn Advanced Strategies USDC',
+                                                 'tvl_usd': 182404532.0,
+                                                 'apy_pct': 5.642,
+                                                 'apy_mean_30d_pct': 5.596,
+                                                 'stablecoin': True}],
+                'top_pools_by_tvl': [{'project': 'tydro',
+                                      'symbol': 'USDE',
+                                      'pool_meta': None,
+                                      'tvl_usd': 562708885.0,
+                                      'apy_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': True},
+                                     {'project': 'veda',
+                                      'symbol': 'SENTORABTC',
+                                      'pool_meta': 'Kraken DeFi Earn Advanced Strategies BTC',
+                                      'tvl_usd': 396069467.0,
+                                      'apy_pct': 1.368,
+                                      'apy_mean_30d_pct': 1.214,
+                                      'stablecoin': False}],
+                'largest_ink_pools_any_tvl': [{'project': 'tydro',
+                                               'symbol': 'USDE',
+                                               'pool_meta': None,
+                                               'tvl_usd': 562708885.0,
+                                               'apy_pct': 0.0,
+                                               'apy_mean_30d_pct': 0.0,
+                                               'stablecoin': True},
+                                              {'project': 'veda',
+                                               'symbol': 'SENTORABTC',
+                                               'pool_meta': 'Kraken DeFi Earn Advanced Strategies BTC',
+                                               'tvl_usd': 396069467.0,
+                                               'apy_pct': 1.368,
+                                               'apy_mean_30d_pct': 1.214,
+                                               'stablecoin': False}]},
+ 'agent_brief': 'Ink holds $152.2M TVL, #22 among 426 chains (0.251% of all DeFi TVL). Ink stablecoin supply is '
+                '$744.1M (+0.40% 1d, -2.77% 7d), signalling outflows; USDe dominance 75.63%, USDT dominance 8.99%, '
+                'USDC dominance 6.6%, USDG dominance 5.51%. Veda leads Ink DeFi with 44.26% share (top-3 95.25%, HHI '
+                '3958.4, highly_concentrated). TVL-weighted Ink stablecoin APY is 5.096%, with veda BALANCEDUSDC best '
+                'at 6.256% ($34.3M TVL). Informational only; not financial advice.'}
+
+INK_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/ink-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Ink ecosystem size and structure: live Ink chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Ink DeFi protocols by Ink TVL (Veda, Sentora Curator, "
+            "Tydro, Nado Spot, Uniswap V4 and others) with category, 1d/7d growth and share; protocol concentration "
+            "(HHI + top-3 share) and category breakdown. DefiLlama chain key 'Ink' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _INK_NO_PARAMS,
+        "output_example": _INK_TVL_EXAMPLE,
+        "tags": ["ink", "ink-network", "kraken-l2", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/ink-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Ink stablecoin flows and yields: live Ink stablecoin supply breakdown (USDe, USDT, "
+            "USDC, USDG, PYUSD, GHO and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows "
+            "and USDe/USDC/USDT/USDG dominance; top Ink DeFi yield pools (TVL >= $1M plus largest_ink_pools_any_tvl) by "
+            "TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with "
+            "data-quality flags for unpriced or depegged stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _INK_NO_PARAMS,
+        "output_example": _INK_YS_EXAMPLE,
+        "tags": ["ink", "ink-network", "stablecoins", "yields", "apy", "usdg"],
+    },
+    "/v1/ink-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need an Ink ecosystem call: structured agent brief combining the Ink capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Ink yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _INK_NO_PARAMS,
+        "output_example": _INK_BR_EXAMPLE,
+        "tags": ["ink", "ink-network", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **OP_PRODUCTS, **INK_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -1249,6 +1657,28 @@ async def v1_optimism_ecosystem_brief() -> JSONResponse:
     return await _run_op(optimism_ecosystem_brief())
 
 
+async def _run_ink(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/ink-tvl-protocols")
+async def v1_ink_tvl_protocols() -> JSONResponse:
+    return await _run_ink(ink_tvl_protocols())
+
+
+@app.get("/v1/ink-yields-stablecoins")
+async def v1_ink_yields_stablecoins() -> JSONResponse:
+    return await _run_ink(ink_yields_stablecoins())
+
+
+@app.get("/v1/ink-ecosystem-brief")
+async def v1_ink_ecosystem_brief() -> JSONResponse:
+    return await _run_ink(ink_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -1261,6 +1691,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "optimism_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in OP_PRODUCTS.items()},
+        "ink_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in INK_PRODUCTS.items()},
     }
 
 
@@ -1323,6 +1754,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/l2-fee-comparison": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/execution-cost-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Optimism Ecosystem Intel]" for path, p in OP_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Ink Ecosystem Intel]" for path, p in INK_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
