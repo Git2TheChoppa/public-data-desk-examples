@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import defi_yields, funding_arb, yield_arb_snapshot
 from soniceco import sonic_ecosystem_brief, sonic_tvl_protocols, sonic_yields_stablecoins
+from cardanoeco import cardano_ecosystem_brief, cardano_tvl_protocols, cardano_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -538,7 +539,465 @@ SONIC_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **SONIC_PRODUCTS}
+# --- Milestone #50: Cardano Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows, pool_id omitted) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_CARDANO_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_CARDANO_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T12:14:45+00:00',
+ 'chain': 'Cardano',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'cardano_chain': {'cardano_tvl_usd': 35471817.05,
+                   'global_tvl_rank': 35,
+                   'chains_ranked': 426,
+                   'all_chains_tvl_usd': 60620554235.45,
+                   'share_of_all_defi_tvl_pct': 0.059,
+                   'chains_ranked_above': [{'chain': 'Rootstock', 'tvl_usd': 41539342.37},
+                                           {'chain': 'Stacks', 'tvl_usd': 40149273.16}],
+                   'chains_ranked_below': [{'chain': 'Starknet', 'tvl_usd': 35221673.49},
+                                           {'chain': 'Algorand', 'tvl_usd': 32125179.58}],
+                   'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33233145510.28},
+                                   {'rank': 2, 'chain': 'Base', 'tvl_usd': 4136790866.61},
+                                   {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108053161.83},
+                                   {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3995444794.23},
+                                   {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3674919375.05}],
+                   'chains_with_positive_tvl': 273,
+                   'rank_note': None},
+ 'cardano_defi': {'cardano_defi_protocols_count': 37,
+                  'cardano_protocols_listed_by_defillama': 85,
+                  'data_note': None,
+                  'sum_cardano_defi_protocol_tvl_usd': 35698055.71,
+                  'top_protocols': [{'rank': 1,
+                                     'protocol': 'Minswap DEX',
+                                     'slug': 'minswap-dex',
+                                     'category': 'Dexs',
+                                     'parent_protocol': 'parent#minswap',
+                                     'cardano_tvl_usd': 9809579.32,
+                                     'share_of_cardano_defi_pct': 27.48,
+                                     'tvl_change_1d_pct': 0.25,
+                                     'tvl_change_7d_pct': 2.48,
+                                     'overlaps_underlying': False},
+                                    {'rank': 2,
+                                     'protocol': 'Dano Finance',
+                                     'slug': 'dano-finance',
+                                     'category': 'Dexs',
+                                     'parent_protocol': None,
+                                     'cardano_tvl_usd': 4201290.7,
+                                     'share_of_cardano_defi_pct': 11.77,
+                                     'tvl_change_1d_pct': -0.72,
+                                     'tvl_change_7d_pct': -0.51,
+                                     'overlaps_underlying': False},
+                                    {'rank': 3,
+                                     'protocol': 'SundaeSwap V4',
+                                     'slug': 'sundaeswap-v4',
+                                     'category': 'Dexs',
+                                     'parent_protocol': 'parent#sundaeswap',
+                                     'cardano_tvl_usd': 3146000.13,
+                                     'share_of_cardano_defi_pct': 8.81,
+                                     'tvl_change_1d_pct': 0.22,
+                                     'tvl_change_7d_pct': -0.83,
+                                     'overlaps_underlying': False},
+                                    {'rank': 4,
+                                     'protocol': 'Indigo',
+                                     'slug': 'indigo',
+                                     'category': 'CDP',
+                                     'parent_protocol': None,
+                                     'cardano_tvl_usd': 2670417.92,
+                                     'share_of_cardano_defi_pct': 7.48,
+                                     'tvl_change_1d_pct': 1.55,
+                                     'tvl_change_7d_pct': 6.58,
+                                     'overlaps_underlying': False},
+                                    {'rank': 5,
+                                     'protocol': 'Djed Stablecoin',
+                                     'slug': 'djed-stablecoin',
+                                     'category': 'Dual-Token Stablecoin',
+                                     'parent_protocol': None,
+                                     'cardano_tvl_usd': 2667975.48,
+                                     'share_of_cardano_defi_pct': 7.47,
+                                     'tvl_change_1d_pct': 2.39,
+                                     'tvl_change_7d_pct': 2.76,
+                                     'overlaps_underlying': False},
+                                    {'rank': 6,
+                                     'protocol': 'SundaeSwap V3',
+                                     'slug': 'sundaeswap-v3',
+                                     'category': 'Dexs',
+                                     'parent_protocol': 'parent#sundaeswap',
+                                     'cardano_tvl_usd': 2448862.22,
+                                     'share_of_cardano_defi_pct': 6.86,
+                                     'tvl_change_1d_pct': 0.9,
+                                     'tvl_change_7d_pct': -15.83,
+                                     'overlaps_underlying': False},
+                                    {'rank': 7,
+                                     'protocol': 'Surf Lending',
+                                     'slug': 'surf-lending',
+                                     'category': 'Lending',
+                                     'parent_protocol': None,
+                                     'cardano_tvl_usd': 2435658.34,
+                                     'share_of_cardano_defi_pct': 6.82,
+                                     'tvl_change_1d_pct': 0.57,
+                                     'tvl_change_7d_pct': 7.77,
+                                     'overlaps_underlying': False},
+                                    {'rank': 8,
+                                     'protocol': 'FluidTokens',
+                                     'slug': 'fluidtokens',
+                                     'category': 'Lending',
+                                     'parent_protocol': None,
+                                     'cardano_tvl_usd': 2421076.26,
+                                     'share_of_cardano_defi_pct': 6.78,
+                                     'tvl_change_1d_pct': -0.48,
+                                     'tvl_change_7d_pct': 18.41,
+                                     'overlaps_underlying': False}],
+                  'concentration': {'hhi': 1263.6,
+                                    'hhi_label': 'unconcentrated',
+                                    'top3_share_pct': 48.06,
+                                    'leader': 'Minswap DEX',
+                                    'leader_share_pct': 27.48,
+                                    'basis': 'share of summed Cardano TVL across DeFi protocols (excludes CEX/Bridge '
+                                             'categories)'},
+                  'tvl_weighted_change_1d_pct': 0.57,
+                  'tvl_weighted_change_7d_pct': 1.51,
+                  'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                 'momentum proxy.',
+                  'category_breakdown': [{'category': 'Dexs', 'cardano_tvl_usd': 22660474.05, 'share_pct': 63.48},
+                                         {'category': 'Lending', 'cardano_tvl_usd': 5563498.58, 'share_pct': 15.58},
+                                         {'category': 'CDP', 'cardano_tvl_usd': 2671682.57, 'share_pct': 7.48},
+                                         {'category': 'Dual-Token Stablecoin',
+                                          'cardano_tvl_usd': 2667975.48,
+                                          'share_pct': 7.47},
+                                         {'category': 'Derivatives', 'cardano_tvl_usd': 1531199.37, 'share_pct': 4.29},
+                                         {'category': 'DAO Service Provider',
+                                          'cardano_tvl_usd': 236310.15,
+                                          'share_pct': 0.66}],
+                  'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'cardano_tvl_usd': 59133709.73},
+                                       {'protocol': 'Bitkub', 'category': 'CEX', 'cardano_tvl_usd': 12623251.84},
+                                       {'protocol': 'KuCoin', 'category': 'CEX', 'cardano_tvl_usd': 12142422.7}],
+                  'example_note': 'Discovery example trimmed to top 8 protocols / 6 categories / 3 non-DeFi rows; live '
+                                  'responses list up to 15 protocols and full category breakdowns.'},
+ 'summary': 'Cardano chain TVL is $35.5M, rank #35 of 426 chains (0.059% of all-chain DeFi TVL). Top Cardano DeFi '
+            'protocols: Minswap DEX $9.8M, Dano Finance $4.2M, SundaeSwap V4 $3.1M. Top-3 share 48.06%, HHI 1263.6 '
+            '(unconcentrated); TVL-weighted protocol change +0.57% 1d / +1.51% 7d.'}
+
+_CARDANO_YS_EXAMPLE: dict = {'as_of': '2026-12-24T12:14:45+00:00',
+ 'chain': 'Cardano',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'cardano_stablecoins': {'total_cardano_stablecoin_supply_usd': 54476864.35,
+                         'total_change_1d_pct': -1.28,
+                         'total_change_7d_pct': -1.6,
+                         'total_change_30d_pct': -8.4,
+                         'net_flow_1d_usd': -707835.49,
+                         'net_flow_7d_usd': -885160.67,
+                         'net_flow_30d_usd': -4993148.4,
+                         'usd_pegged_supply_usd': 54476660.61,
+                         'stablecoins_tracked': 12,
+                         'fdusd_dominance_pct': 0.0,
+                         'usde_dominance_pct': 0.0,
+                         'frxusd_dominance_pct': 0.0,
+                         'usdc_dominance_pct': 65.23,
+                         'usdt_dominance_pct': 0.22,
+                         'dai_dominance_pct': 0.01,
+                         'usdm_dominance_pct': 17.1,
+                         'djed_dominance_pct': 1.3,
+                         'iusd_dominance_pct': 2.42,
+                         'usda_dominance_pct': 4.23,
+                         'usdrf_dominance_pct': 9.28,
+                         'dominance_note': 'Shares of total Cardano stablecoin supply (USD value, incl. any non-USD '
+                                           'pegs). USDC includes USDC.e (bridged) if listed separately; USDT includes '
+                                           'USDT0 if listed separately.',
+                         'cardano_stablecoins_listed_by_defillama': 12,
+                         'top_stablecoins': [{'symbol': 'USDC',
+                                              'name': 'USD Coin',
+                                              'price_usd': 0.9997741799999998,
+                                              'supply_usd': 35537203.05,
+                                              'share_pct': 65.23,
+                                              'change_1d_pct': -0.05,
+                                              'change_7d_pct': -0.81,
+                                              'change_30d_pct': -2.08},
+                                             {'symbol': 'USDM',
+                                              'name': 'Moneta USDM',
+                                              'price_usd': 0.9923264065272528,
+                                              'supply_usd': 9316023.18,
+                                              'share_pct': 17.1,
+                                              'change_1d_pct': -6.94,
+                                              'change_7d_pct': -6.94,
+                                              'change_30d_pct': -18.58},
+                                             {'symbol': 'USDRF',
+                                              'name': 'RealFi USDrf',
+                                              'price_usd': 0.9998105349796387,
+                                              'supply_usd': 5055630.84,
+                                              'share_pct': 9.28,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': 0.07,
+                                              'change_30d_pct': -9.72},
+                                             {'symbol': 'USDA',
+                                              'name': 'Anzens USDA',
+                                              'price_usd': 0.9956776835510964,
+                                              'supply_usd': 2303184.75,
+                                              'share_pct': 4.23,
+                                              'change_1d_pct': -0.0,
+                                              'change_7d_pct': -0.0,
+                                              'change_30d_pct': -41.13},
+                                             {'symbol': 'IUSD',
+                                              'name': 'iUSD',
+                                              'price_usd': 1.0326170590650676,
+                                              'supply_usd': 1318899.6,
+                                              'share_pct': 2.42,
+                                              'change_1d_pct': 0.51,
+                                              'change_7d_pct': 3.43,
+                                              'change_30d_pct': 8.65},
+                                             {'symbol': 'DJED',
+                                              'name': 'Djed StableCoin',
+                                              'price_usd': 0.9801570825240787,
+                                              'supply_usd': 709359.42,
+                                              'share_pct': 1.3,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': -2.45,
+                                              'change_30d_pct': -12.14},
+                                             {'symbol': 'USDT',
+                                              'name': 'Tether',
+                                              'price_usd': 0.99898,
+                                              'supply_usd': 122314.57,
+                                              'share_pct': 0.22,
+                                              'change_1d_pct': -0.0,
+                                              'change_7d_pct': 132.29,
+                                              'change_30d_pct': 41.62},
+                                             {'symbol': 'MyUSD',
+                                              'name': 'Mynth MyUSD',
+                                              'price_usd': None,
+                                              'supply_usd': 68571.32,
+                                              'share_pct': 0.13,
+                                              'change_1d_pct': 0.0,
+                                              'change_7d_pct': 0.0,
+                                              'change_30d_pct': 0.0}],
+                         'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'cardano_yields': {'min_pool_tvl_usd': 1000000.0,
+                    'cardano_pools_total': 55,
+                    'cardano_pools_above_min_tvl': 2,
+                    'cardano_pools_below_min_tvl': 52,
+                    'data_note': None,
+                    'largest_cardano_pools_any_tvl': [{'project': 'indigo',
+                                                       'symbol': 'IUSD',
+                                                       'tvl_usd': 2304528.0,
+                                                       'apy_pct': 0.0,
+                                                       'stablecoin': True},
+                                                      {'project': 'minswap-dex',
+                                                       'symbol': 'ADA-NIGHT',
+                                                       'tvl_usd': 1357250.0,
+                                                       'apy_pct': 18.83,
+                                                       'stablecoin': False},
+                                                      {'project': 'minswap-dex',
+                                                       'symbol': 'ADA-MIN',
+                                                       'tvl_usd': 745914.0,
+                                                       'apy_pct': 5.74,
+                                                       'stablecoin': False},
+                                                      {'project': 'minswap-dex',
+                                                       'symbol': 'ADA-USDM',
+                                                       'tvl_usd': 512627.0,
+                                                       'apy_pct': 20.71,
+                                                       'stablecoin': False}],
+                    'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                    '$1M; largest_cardano_pools_any_tvl lists the biggest Cardano pools regardless of '
+                                    'size.',
+                    'top_pools_by_tvl': [{'project': 'indigo',
+                                          'symbol': 'IUSD',
+                                          'tvl_usd': 2304528.0,
+                                          'apy_pct': 0.0,
+                                          'stablecoin': True},
+                                         {'project': 'minswap-dex',
+                                          'symbol': 'ADA-NIGHT',
+                                          'tvl_usd': 1357250.0,
+                                          'apy_pct': 18.83,
+                                          'stablecoin': False}],
+                    'top_stablecoin_pools_by_apy': [],
+                    'tvl_weighted_stablecoin_apy_pct': None,
+                    'best_stablecoin_pool': None,
+                    'projects': [{'project': 'indigo',
+                                  'pools_above_min_tvl': 1,
+                                  'tvl_usd': 2304528.0,
+                                  'best_stable_apy_pct': None},
+                                 {'project': 'minswap-dex',
+                                  'pools_above_min_tvl': 1,
+                                  'tvl_usd': 1357250.0,
+                                  'best_stable_apy_pct': None}],
+                    'example_note': 'Discovery example trimmed: up to 4 pools per list, pool_id omitted, featured '
+                                    'stablecoin map omitted (same rows as top_stablecoins). Live responses include '
+                                    'full lists.'},
+ 'summary': 'Cardano stablecoin supply $54.5M (-1.28% 1d, -1.60% 7d, -8.40% 30d; 7d net flow $-885.2k); USDC dominance '
+            '65.23%, USDM dominance 17.1%, USDrf dominance 9.28%, USDA dominance 4.23%, iUSD dominance 2.42%, DJED '
+            'dominance 1.3%. Featured: USDM $9.3M, DJED $709.4k, IUSD $1.3M, USDA $2.3M, USDRF $5.1M, USDC $35.5M, '
+            'USDT $122.3k, MYUSD $68.6k, RUSD $38.7k, DAI $6.6k, PYUSD $199.18, EURC $203.74. 2 Cardano pools with TVL '
+            '>= $1M; TVL-weighted stablecoin APY n/a.'}
+
+_CARDANO_BR_EXAMPLE: dict = {'as_of': '2026-12-24T12:14:45+00:00',
+ 'chain': 'Cardano',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 54476864.35,
+                   'stablecoin_change_1d_pct': -1.28,
+                   'stablecoin_change_7d_pct': -1.6,
+                   'stablecoin_change_30d_pct': -8.4,
+                   'net_flow_7d_usd': -885160.67,
+                   'protocol_tvl_weighted_change_7d_pct': 1.51,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'cardano_chain': {'cardano_tvl_usd': 35471817.05,
+                   'global_tvl_rank': 35,
+                   'chains_ranked': 426,
+                   'all_chains_tvl_usd': 60620554235.45,
+                   'share_of_all_defi_tvl_pct': 0.059,
+                   'chains_with_positive_tvl': 273,
+                   'rank_note': None},
+ 'top_protocols': {'leader': 'Minswap DEX',
+                   'leader_share_pct': 27.48,
+                   'top3_share_pct': 48.06,
+                   'hhi': 1263.6,
+                   'hhi_label': 'unconcentrated',
+                   'top5': [{'protocol': 'Minswap DEX',
+                             'category': 'Dexs',
+                             'cardano_tvl_usd': 9809579.32,
+                             'share_of_cardano_defi_pct': 27.48,
+                             'tvl_change_1d_pct': 0.25,
+                             'tvl_change_7d_pct': 2.48},
+                            {'protocol': 'Dano Finance',
+                             'category': 'Dexs',
+                             'cardano_tvl_usd': 4201290.7,
+                             'share_of_cardano_defi_pct': 11.77,
+                             'tvl_change_1d_pct': -0.72,
+                             'tvl_change_7d_pct': -0.51},
+                            {'protocol': 'SundaeSwap V4',
+                             'category': 'Dexs',
+                             'cardano_tvl_usd': 3146000.13,
+                             'share_of_cardano_defi_pct': 8.81,
+                             'tvl_change_1d_pct': 0.22,
+                             'tvl_change_7d_pct': -0.83},
+                            {'protocol': 'Indigo',
+                             'category': 'CDP',
+                             'cardano_tvl_usd': 2670417.92,
+                             'share_of_cardano_defi_pct': 7.48,
+                             'tvl_change_1d_pct': 1.55,
+                             'tvl_change_7d_pct': 6.58},
+                            {'protocol': 'Djed Stablecoin',
+                             'category': 'Dual-Token Stablecoin',
+                             'cardano_tvl_usd': 2667975.48,
+                             'share_of_cardano_defi_pct': 7.47,
+                             'tvl_change_1d_pct': 2.39,
+                             'tvl_change_7d_pct': 2.76}]},
+ 'stablecoins': {'total_cardano_stablecoin_supply_usd': 54476864.35,
+                 'total_change_1d_pct': -1.28,
+                 'total_change_7d_pct': -1.6,
+                 'total_change_30d_pct': -8.4,
+                 'net_flow_7d_usd': -885160.67,
+                 'usdc_dominance_pct': 65.23,
+                 'usdm_dominance_pct': 17.1,
+                 'usdrf_dominance_pct': 9.28,
+                 'usda_dominance_pct': 4.23,
+                 'iusd_dominance_pct': 2.42,
+                 'djed_dominance_pct': 1.3,
+                 'usdt_dominance_pct': 0.22,
+                 'featured': {'USDM': 9316023.18,
+                              'DJED': 709359.42,
+                              'IUSD': 1318899.6,
+                              'USDA': 2303184.75,
+                              'USDRF': 5055630.84,
+                              'USDC': 35537203.05,
+                              'USDT': 122314.57,
+                              'MYUSD': 68571.32,
+                              'RUSD': 38701.72,
+                              'DAI': 6572.99,
+                              'PYUSD': 199.18,
+                              'EURC': 203.74}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [{'project': 'indigo',
+                                      'symbol': 'IUSD',
+                                      'tvl_usd': 2304528.0,
+                                      'apy_pct': 0.0,
+                                      'stablecoin': True},
+                                     {'project': 'minswap-dex',
+                                      'symbol': 'ADA-NIGHT',
+                                      'tvl_usd': 1357250.0,
+                                      'apy_pct': 18.83,
+                                      'stablecoin': False}],
+                'largest_cardano_pools_any_tvl': [{'project': 'indigo',
+                                                   'symbol': 'IUSD',
+                                                   'tvl_usd': 2304528.0,
+                                                   'apy_pct': 0.0,
+                                                   'stablecoin': True},
+                                                  {'project': 'minswap-dex',
+                                                   'symbol': 'ADA-NIGHT',
+                                                   'tvl_usd': 1357250.0,
+                                                   'apy_pct': 18.83,
+                                                   'stablecoin': False},
+                                                  {'project': 'minswap-dex',
+                                                   'symbol': 'ADA-MIN',
+                                                   'tvl_usd': 745914.0,
+                                                   'apy_pct': 5.74,
+                                                   'stablecoin': False}]},
+ 'agent_brief': 'Cardano holds $35.5M TVL, #35 among 426 chains (0.059% of all DeFi TVL). Cardano stablecoin supply is '
+                '$54.5M (-1.28% 1d, -1.60% 7d), signalling outflows; USDC dominance 65.23%, USDM dominance 17.1%, '
+                'USDrf dominance 9.28%, USDA dominance 4.23%, iUSD dominance 2.42%, DJED dominance 1.3%. Minswap DEX '
+                'leads Cardano DeFi with 27.48% share (top-3 48.06%, HHI 1263.6, unconcentrated). No Cardano '
+                'stablecoin pools with TVL >= $1M and positive APY are currently listed. Informational only; not '
+                'financial advice.',
+ 'example_note': 'Discovery example trimmed: top 3 pools per list, pool_id omitted. Live responses include full lists. '
+                 'Brief pool rows keep project, symbol, TVL, APY and stablecoin flag only; neighbouring chains '
+                 'omitted.'}
+
+CARDANO_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/cardano-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Cardano ecosystem size and structure: live Cardano chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Cardano DeFi protocols by Cardano TVL (Minswap, Dano Finance, "
+            "SundaeSwap, Indigo, Djed, Surf Lending, FluidTokens and others) with category, 1d/7d growth and share; protocol "
+            "concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream "
+            "status, with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _CARDANO_NO_PARAMS,
+        "output_example": _CARDANO_TVL_EXAMPLE,
+        "tags": ["cardano", "ada", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/cardano-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Cardano stablecoin flows and yields: live Cardano stablecoin supply breakdown (USDM, DJED, "
+            "iUSD, USDA, USDrf, USDC and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Cardano DeFi yield pools (TVL >= $1M plus the largest Cardano pools of any size) by TVL and top stablecoin pools "
+            "by APY, TVL-weighted stablecoin APY and per-project rollups. No query parameters required"
+        ),
+        "input": {},
+        "schema": _CARDANO_NO_PARAMS,
+        "output_example": _CARDANO_YS_EXAMPLE,
+        "tags": ["cardano", "ada", "stablecoins", "yields", "apy", "usdm"],
+    },
+    "/v1/cardano-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Cardano ecosystem call: structured agent brief combining the Cardano capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Cardano yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _CARDANO_NO_PARAMS,
+        "output_example": _CARDANO_BR_EXAMPLE,
+        "tags": ["cardano", "ada", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **SONIC_PRODUCTS, **CARDANO_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -658,6 +1117,28 @@ async def v1_sonic_ecosystem_brief() -> JSONResponse:
     return await _run_sonic(sonic_ecosystem_brief())
 
 
+async def _run_cardano(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/cardano-tvl-protocols")
+async def v1_cardano_tvl_protocols() -> JSONResponse:
+    return await _run_cardano(cardano_tvl_protocols())
+
+
+@app.get("/v1/cardano-yields-stablecoins")
+async def v1_cardano_yields_stablecoins() -> JSONResponse:
+    return await _run_cardano(cardano_yields_stablecoins())
+
+
+@app.get("/v1/cardano-ecosystem-brief")
+async def v1_cardano_ecosystem_brief() -> JSONResponse:
+    return await _run_cardano(cardano_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -670,6 +1151,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "sonic_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in SONIC_PRODUCTS.items()},
+        "cardano_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in CARDANO_PRODUCTS.items()},
     }
 
 
@@ -732,6 +1214,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/defi-yields?chain=Base&min_tvl=1000000&stablecoin_only=false&limit=20": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/yield-arb-snapshot?limit=10": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Sonic Ecosystem Intel]" for path, p in SONIC_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Cardano Ecosystem Intel]" for path, p in CARDANO_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
