@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 
 from scanner import cross_venue_arb, event_consensus_brief, high_conviction_movers
 from mantleeco import mantle_ecosystem_brief, mantle_tvl_protocols, mantle_yields_stablecoins
+from modeeco import mode_ecosystem_brief, mode_tvl_protocols, mode_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -647,7 +648,375 @@ MANTLE_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **MANTLE_PRODUCTS}
+
+# --- Milestone #57: Mode Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_MODE_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_MODE_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:26:42+00:00',
+ 'chain': 'Mode',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'mode_chain': {'mode_tvl_usd': 409614.63,
+                'global_tvl_rank': 133,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60568321749.44,
+                'share_of_all_defi_tvl_pct': 0.001,
+                'chains_ranked_above': [{'chain': 'Ergo', 'tvl_usd': 482897.32},
+                                        {'chain': 'Starcoin', 'tvl_usd': 452745.02}],
+                'chains_ranked_below': [{'chain': 'Terra Classic', 'tvl_usd': 403252.62},
+                                        {'chain': 'Inertia', 'tvl_usd': 401871.32}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18}],
+                'chains_with_positive_tvl': 273,
+                'rank_note': None,
+                'chain_key_note': 'DefiLlama chain key "Mode"; verified live on DefiLlama /v2/chains, protocols and '
+                                  'stablecoins.'},
+ 'mode_defi': {'mode_defi_protocols_count': 54,
+               'mode_protocols_listed_by_defillama': 78,
+               'data_note': None,
+               'sum_mode_defi_protocol_tvl_usd': 805640.99,
+               'top_protocols': [{'rank': 1,
+                                  'protocol': 'Renzo',
+                                  'slug': 'renzo',
+                                  'category': 'Liquid Restaking',
+                                  'parent_protocol': None,
+                                  'mode_tvl_usd': 346313.44,
+                                  'share_of_mode_defi_pct': 42.99,
+                                  'tvl_change_1d_pct': 3.6,
+                                  'tvl_change_7d_pct': 9.83,
+                                  'overlaps_underlying': False},
+                                 {'rank': 2,
+                                  'protocol': 'Sturdy V2',
+                                  'slug': 'sturdy-v2',
+                                  'category': 'Lending',
+                                  'parent_protocol': 'parent#sturdy',
+                                  'mode_tvl_usd': 130771.87,
+                                  'share_of_mode_defi_pct': 16.23,
+                                  'tvl_change_1d_pct': 2.67,
+                                  'tvl_change_7d_pct': 11.17,
+                                  'overlaps_underlying': False},
+                                 {'rank': 3,
+                                  'protocol': 'KIM Exchange V3',
+                                  'slug': 'kim-exchange-v3',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#kim-exchange',
+                                  'mode_tvl_usd': 85078.64,
+                                  'share_of_mode_defi_pct': 10.56,
+                                  'tvl_change_1d_pct': 1.98,
+                                  'tvl_change_7d_pct': 9.21,
+                                  'overlaps_underlying': False},
+                                 {'rank': 4,
+                                  'protocol': 'KIM Exchange V2',
+                                  'slug': 'kim-exchange-v2',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#kim-exchange',
+                                  'mode_tvl_usd': 69513.36,
+                                  'share_of_mode_defi_pct': 8.63,
+                                  'tvl_change_1d_pct': 1.42,
+                                  'tvl_change_7d_pct': 5.01,
+                                  'overlaps_underlying': False},
+                                 {'rank': 5,
+                                  'protocol': 'SwapMode V2',
+                                  'slug': 'swapmode-v2',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#swapmode',
+                                  'mode_tvl_usd': 32168.68,
+                                  'share_of_mode_defi_pct': 3.99,
+                                  'tvl_change_1d_pct': 1.67,
+                                  'tvl_change_7d_pct': 3.46,
+                                  'overlaps_underlying': False}],
+               'concentration': {'hhi': 2342.1,
+                                 'hhi_label': 'moderate',
+                                 'top3_share_pct': 69.78,
+                                 'leader': 'Renzo',
+                                 'leader_share_pct': 42.99,
+                                 'basis': 'share of summed Mode TVL across DeFi protocols (excludes CEX/Bridge '
+                                          'categories)'},
+               'tvl_weighted_change_1d_pct': 2.73,
+               'tvl_weighted_change_7d_pct': 8.66,
+               'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                              'momentum proxy.',
+               'category_breakdown': [{'category': 'Liquid Restaking', 'mode_tvl_usd': 346313.44, 'share_pct': 42.99},
+                                      {'category': 'Dexs', 'mode_tvl_usd': 248085.28, 'share_pct': 30.79},
+                                      {'category': 'Lending', 'mode_tvl_usd': 134192.76, 'share_pct': 16.66},
+                                      {'category': 'Yield', 'mode_tvl_usd': 32286.9, 'share_pct': 4.01},
+                                      {'category': 'Leveraged Farming', 'mode_tvl_usd': 19317.69, 'share_pct': 2.4}],
+               'non_defi_context': [{'protocol': 'LayerZero V2', 'category': 'Bridge', 'mode_tvl_usd': 16416.01},
+                                    {'protocol': 'Gate', 'category': 'CEX', 'mode_tvl_usd': 10252.62},
+                                    {'protocol': 'Connext', 'category': 'Bridge', 'mode_tvl_usd': 26.72}]},
+ 'summary': 'Mode chain TVL is $409.6k, rank #133 of 426 chains (0.001% of all-chain DeFi TVL). Top Mode DeFi '
+            'protocols: Renzo $346.3k, Sturdy V2 $130.8k, KIM Exchange V3 $85.1k. Top-3 share 69.78%, HHI 2342.1 '
+            '(moderate); TVL-weighted protocol change +2.73% 1d / +8.66% 7d.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+_MODE_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:26:42+00:00',
+ 'chain': 'Mode',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'mode_stablecoins': {'total_mode_stablecoin_supply_usd': 544418.46,
+                      'total_change_1d_pct': -0.23,
+                      'total_change_7d_pct': -6.2,
+                      'total_change_30d_pct': -13.34,
+                      'net_flow_1d_usd': -1235.26,
+                      'net_flow_7d_usd': -35994.91,
+                      'net_flow_30d_usd': -83831.24,
+                      'usd_pegged_supply_usd': 544418.46,
+                      'stablecoins_tracked': 5,
+                      'usde_dominance_pct': 0.18,
+                      'usdc_dominance_pct': 66.57,
+                      'usdt_dominance_pct': 33.23,
+                      'dai_dominance_pct': 0.0,
+                      'frax_dominance_pct': 0.0,
+                      'dominance_note': 'Shares of total Mode stablecoin supply (USD value, incl. any non-USD pegs). '
+                                        'USDC includes USDC.e (bridged) if listed separately; USDT includes USDT0 if '
+                                        'listed separately.',
+                      'mode_stablecoins_listed_by_defillama': 5,
+                      'featured': {'USDC': {'symbol': 'USDC',
+                                            'name': 'USD Coin',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9997691759999998,
+                                            'supply_usd': 362407.84,
+                                            'share_pct': 66.57,
+                                            'change_1d_pct': -0.34,
+                                            'change_7d_pct': -4.74,
+                                            'change_30d_pct': -7.58},
+                                   'USDT': {'symbol': 'USDT',
+                                            'name': 'Tether',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.99898,
+                                            'supply_usd': 180896.66,
+                                            'share_pct': 33.23,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': -9.03,
+                                            'change_30d_pct': -23.03},
+                                   'USDE': {'symbol': 'USDe',
+                                            'name': 'Ethena USDe',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9997691759999998,
+                                            'supply_usd': 974.54,
+                                            'share_pct': 0.18,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 0.0,
+                                            'change_30d_pct': 0.0}},
+                      'unpriced_stablecoins': [],
+                      'no_price_stablecoins': [{'symbol': 'USDA', 'supply_usd_at_peg': 126.11, 'share_pct': 0.02}],
+                      'depegged_stablecoins': [],
+                      'priced_stablecoin_supply_usd': 544292.34,
+                      'data_quality_note': 'DefiLlama reports Mode circulating supply at peg value. Assets with '
+                                           'price_usd null (if any) and deeply depegged assets (price < $0.90) are '
+                                           'still counted at peg value in total_mode_stablecoin_supply_usd; '
+                                           'priced_stablecoin_supply_usd excludes assets with no price.',
+                      'top_stablecoins': [{'symbol': 'USDC',
+                                           'name': 'USD Coin',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9997691759999998,
+                                           'supply_usd': 362407.84,
+                                           'share_pct': 66.57,
+                                           'change_1d_pct': -0.34,
+                                           'change_7d_pct': -4.74,
+                                           'change_30d_pct': -7.58},
+                                          {'symbol': 'USDT',
+                                           'name': 'Tether',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.99898,
+                                           'supply_usd': 180896.66,
+                                           'share_pct': 33.23,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': -9.03,
+                                           'change_30d_pct': -23.03},
+                                          {'symbol': 'USDe',
+                                           'name': 'Ethena USDe',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9997691759999998,
+                                           'supply_usd': 974.54,
+                                           'share_pct': 0.18,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0},
+                                          {'symbol': 'USDA',
+                                           'name': 'Avalon USDa',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': None,
+                                           'supply_usd': 126.11,
+                                           'share_pct': 0.02,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0},
+                                          {'symbol': 'FRXUSD',
+                                           'name': 'Frax USD',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9999437116998189,
+                                           'supply_usd': 13.3,
+                                           'share_pct': 0.0,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0}],
+                      'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'mode_yields': {'min_pool_tvl_usd': 1000000.0,
+                 'mode_pools_total': 0,
+                 'mode_pools_above_min_tvl': 0,
+                 'mode_pools_below_min_tvl': 0,
+                 'data_note': "DefiLlama yields currently lists no Mode pools (chain 'Mode' is absent from /pools, "
+                              'which covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are '
+                              'empty.',
+                 'below_min_tvl_note': None,
+                 'largest_mode_pools_any_tvl': [],
+                 'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= $1M; '
+                                 'largest_mode_pools_any_tvl lists the biggest Mode pools regardless of size.',
+                 'top_pools_by_tvl': [],
+                 'top_stablecoin_pools_by_apy': [],
+                 'tvl_weighted_stablecoin_apy_pct': None,
+                 'best_stablecoin_pool': None,
+                 'projects': []},
+ 'summary': 'Mode stablecoin supply $544.4k (-0.23% 1d, -6.20% 7d, -13.34% 30d; 7d net flow $-36.0k); USDC dominance '
+            '66.57%, USDT dominance 33.23%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDC $362.4k, USDT '
+            "$180.9k, USDE $974.54. DefiLlama yields currently lists no Mode pools (chain 'Mode' is absent from "
+            '/pools, which covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are empty.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+_MODE_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:26:42+00:00',
+ 'chain': 'Mode',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 544418.46,
+                   'stablecoin_change_1d_pct': -0.23,
+                   'stablecoin_change_7d_pct': -6.2,
+                   'stablecoin_change_30d_pct': -13.34,
+                   'net_flow_7d_usd': -35994.91,
+                   'protocol_tvl_weighted_change_7d_pct': 8.66,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'mode_chain': {'mode_tvl_usd': 409614.63,
+                'global_tvl_rank': 133,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60568321749.44,
+                'share_of_all_defi_tvl_pct': 0.001,
+                'chains_ranked_above': [{'chain': 'Ergo', 'tvl_usd': 482897.32},
+                                        {'chain': 'Starcoin', 'tvl_usd': 452745.02}],
+                'chains_ranked_below': [{'chain': 'Terra Classic', 'tvl_usd': 403252.62},
+                                        {'chain': 'Inertia', 'tvl_usd': 401871.32}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33179283190.86},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4147166833.84},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492189.18}],
+                'chains_with_positive_tvl': 273,
+                'rank_note': None,
+                'chain_key_note': 'DefiLlama chain key "Mode"; verified live on DefiLlama /v2/chains, protocols and '
+                                  'stablecoins.'},
+ 'top_protocols': {'leader': 'Renzo',
+                   'leader_share_pct': 42.99,
+                   'top3_share_pct': 69.78,
+                   'hhi': 2342.1,
+                   'hhi_label': 'moderate',
+                   'top5': [{'protocol': 'Renzo',
+                             'category': 'Liquid Restaking',
+                             'mode_tvl_usd': 346313.44,
+                             'share_of_mode_defi_pct': 42.99,
+                             'tvl_change_1d_pct': 3.6,
+                             'tvl_change_7d_pct': 9.83},
+                            {'protocol': 'Sturdy V2',
+                             'category': 'Lending',
+                             'mode_tvl_usd': 130771.87,
+                             'share_of_mode_defi_pct': 16.23,
+                             'tvl_change_1d_pct': 2.67,
+                             'tvl_change_7d_pct': 11.17},
+                            {'protocol': 'KIM Exchange V3',
+                             'category': 'Dexs',
+                             'mode_tvl_usd': 85078.64,
+                             'share_of_mode_defi_pct': 10.56,
+                             'tvl_change_1d_pct': 1.98,
+                             'tvl_change_7d_pct': 9.21},
+                            {'protocol': 'KIM Exchange V2',
+                             'category': 'Dexs',
+                             'mode_tvl_usd': 69513.36,
+                             'share_of_mode_defi_pct': 8.63,
+                             'tvl_change_1d_pct': 1.42,
+                             'tvl_change_7d_pct': 5.01},
+                            {'protocol': 'SwapMode V2',
+                             'category': 'Dexs',
+                             'mode_tvl_usd': 32168.68,
+                             'share_of_mode_defi_pct': 3.99,
+                             'tvl_change_1d_pct': 1.67,
+                             'tvl_change_7d_pct': 3.46}]},
+ 'stablecoins': {'total_mode_stablecoin_supply_usd': 544418.46,
+                 'total_change_1d_pct': -0.23,
+                 'total_change_7d_pct': -6.2,
+                 'total_change_30d_pct': -13.34,
+                 'net_flow_7d_usd': -35994.91,
+                 'usdc_dominance_pct': 66.57,
+                 'usdt_dominance_pct': 33.23,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDC': 362407.84, 'USDT': 180896.66, 'USDE': 974.54},
+                 'unpriced_stablecoins': []},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_mode_pools_any_tvl': []},
+ 'agent_brief': 'Mode holds $409.6k TVL, #133 among 426 chains (0.001% of all DeFi TVL). Mode stablecoin supply is '
+                '$544.4k (-0.23% 1d, -6.20% 7d), signalling outflows; USDC dominance 66.57%, USDT dominance 33.23%, '
+                'DAI dominance 0.0%, FRAX dominance 0.0%. Renzo leads Mode DeFi with 42.99% share (top-3 69.78%, HHI '
+                "2342.1, moderate). DefiLlama yields currently lists no Mode pools (chain 'Mode' is absent from "
+                '/pools, which covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are empty. '
+                'Informational only; not financial advice.',
+ 'example_note': 'Discovery example trimmed: fewer list rows. Live responses include full lists.'}
+
+MODE_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/mode-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Mode ecosystem size and structure: live Mode chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Mode DeFi protocols by Mode TVL (Renzo, Sturdy V2, "
+            "KIM Exchange V3/V2, SwapMode V2 and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. DefiLlama chain key 'Mode' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _MODE_NO_PARAMS,
+        "output_example": _MODE_TVL_EXAMPLE,
+        "tags": ["mode", "mode-network", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/mode-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Mode stablecoin flows and yields: live Mode stablecoin supply breakdown (USDC, USDT, "
+            "USDe, USDA, FRXUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and dominance; top "
+            "Mode DeFi yield pools (TVL >= $1M plus largest_mode_pools_any_tvl) by TVL and top stablecoin pools by "
+            "APY, TVL-weighted stablecoin APY and per-project rollups, with data-quality flags for unpriced or depegged "
+            "stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _MODE_NO_PARAMS,
+        "output_example": _MODE_YS_EXAMPLE,
+        "tags": ["mode", "mode-network", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/mode-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Mode ecosystem call: structured agent brief combining the Mode capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Mode yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _MODE_NO_PARAMS,
+        "output_example": _MODE_BR_EXAMPLE,
+        "tags": ["mode", "mode-network", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **MANTLE_PRODUCTS, **MODE_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -760,6 +1129,28 @@ async def v1_mantle_ecosystem_brief() -> JSONResponse:
     return await _run_mantle(mantle_ecosystem_brief())
 
 
+async def _run_mode(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/mode-tvl-protocols")
+async def v1_mode_tvl_protocols() -> JSONResponse:
+    return await _run_mode(mode_tvl_protocols())
+
+
+@app.get("/v1/mode-yields-stablecoins")
+async def v1_mode_yields_stablecoins() -> JSONResponse:
+    return await _run_mode(mode_yields_stablecoins())
+
+
+@app.get("/v1/mode-ecosystem-brief")
+async def v1_mode_ecosystem_brief() -> JSONResponse:
+    return await _run_mode(mode_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -772,6 +1163,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "mantle_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in MANTLE_PRODUCTS.items()},
+        "mode_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in MODE_PRODUCTS.items()},
     }
 
 
@@ -834,6 +1226,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/high-conviction-movers": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/event-consensus-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Mantle Ecosystem Intel]" for path, p in MANTLE_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Mode Ecosystem Intel]" for path, p in MODE_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
