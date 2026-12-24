@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from gnosiseco import gnosis_ecosystem_brief, gnosis_tvl_protocols, gnosis_yields_stablecoins
 from rwa import rwa_allocation_brief, rwa_tvl_leaders, tokenized_gold_tbills
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -863,6 +864,396 @@ PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
+# --- Milestone #44: Gnosis Chain Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped, featured stablecoins as supply USD, pool rows slimmed)
+# so each Bazaar extension stays under PayAI's discovery size limit; the live paid responses are unchanged and return full lists.
+_GNOSIS_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_GNOSIS_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T10:19:58+00:00',
+ 'chain': 'Gnosis',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'gnosis_chain': {'gnosis_tvl_usd': 65959000.21,
+                  'global_tvl_rank': 26,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60424160919.22,
+                  'share_of_all_defi_tvl_pct': 0.109,
+                  'chains_ranked_above': [{'chain': 'Pharos', 'tvl_usd': 101322003.02},
+                                          {'chain': 'Flare', 'tvl_usd': 99256962.01}],
+                  'chains_ranked_below': [{'chain': 'Tempo', 'tvl_usd': 65607195.86},
+                                          {'chain': 'Cronos', 'tvl_usd': 59014135.98}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77}]},
+ 'gnosis_defi': {'gnosis_defi_protocols_count': 56,
+                 'sum_gnosis_defi_protocol_tvl_usd': 273682542.59,
+                 'top_protocols': [{'rank': 1,
+                                    'protocol': 'RealT Tokens',
+                                    'slug': 'realt-tokens',
+                                    'category': 'RWA',
+                                    'parent_protocol': 'parent#realt',
+                                    'gnosis_tvl_usd': 155061183.79,
+                                    'share_of_gnosis_defi_pct': 56.66,
+                                    'tvl_change_1d_pct': 0.01,
+                                    'tvl_change_7d_pct': 0.01,
+                                    'overlaps_underlying': False},
+                                   {'rank': 2,
+                                    'protocol': 'Aave V3',
+                                    'slug': 'aave-v3',
+                                    'category': 'Lending',
+                                    'parent_protocol': 'parent#aave',
+                                    'gnosis_tvl_usd': 31393834.09,
+                                    'share_of_gnosis_defi_pct': 11.47,
+                                    'tvl_change_1d_pct': 1.44,
+                                    'tvl_change_7d_pct': 6.63,
+                                    'overlaps_underlying': False},
+                                   {'rank': 3,
+                                    'protocol': 'sDAI',
+                                    'slug': 'sdai',
+                                    'category': 'Yield',
+                                    'parent_protocol': None,
+                                    'gnosis_tvl_usd': 29960966.8,
+                                    'share_of_gnosis_defi_pct': 10.95,
+                                    'tvl_change_1d_pct': -0.11,
+                                    'tvl_change_7d_pct': 0.04,
+                                    'overlaps_underlying': False}],
+                 'concentration': {'hhi': 3611.2,
+                                   'hhi_label': 'highly_concentrated',
+                                   'top3_share_pct': 79.08,
+                                   'leader': 'RealT Tokens',
+                                   'leader_share_pct': 56.66,
+                                   'basis': 'share of summed Gnosis TVL across DeFi protocols (excludes '
+                                            'CEX/Bridge categories)'},
+                 'tvl_weighted_change_1d_pct': 0.44,
+                 'tvl_weighted_change_7d_pct': 1.65,
+                 'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used '
+                                'as a momentum proxy.',
+                 'category_breakdown': [{'category': 'RWA',
+                                         'gnosis_tvl_usd': 155061183.79,
+                                         'share_pct': 56.66},
+                                        {'category': 'Lending',
+                                         'gnosis_tvl_usd': 60474927.82,
+                                         'share_pct': 22.1},
+                                        {'category': 'Yield',
+                                         'gnosis_tvl_usd': 29964825.27,
+                                         'share_pct': 10.95}],
+                 'non_defi_context': [{'protocol': 'NEAR Intents',
+                                       'category': 'Bridge',
+                                       'gnosis_tvl_usd': 1606729.89},
+                                      {'protocol': 'LayerZero V2',
+                                       'category': 'Bridge',
+                                       'gnosis_tvl_usd': 693.16},
+                                      {'protocol': 'cBridge',
+                                       'category': 'Bridge',
+                                       'gnosis_tvl_usd': 343.8}]},
+ 'summary': 'Gnosis chain TVL is $66.0M, rank #26 of 426 chains (0.109% of all-chain DeFi TVL). Top Gnosis '
+            'DeFi protocols: RealT Tokens $155.1M, Aave V3 $31.4M, sDAI $30.0M. Top-3 share 79.08%, HHI '
+            '3611.2 (highly_concentrated); TVL-weighted protocol change +0.44% 1d / +1.65% 7d.'}
+
+_GNOSIS_YS_EXAMPLE: dict = {'as_of': '2026-12-24T10:19:59+00:00',
+ 'chain': 'Gnosis',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'gnosis_stablecoins': {'total_gnosis_stablecoin_supply_usd': 69742235.47,
+                        'total_change_1d_pct': -0.88,
+                        'total_change_7d_pct': 2.98,
+                        'total_change_30d_pct': 138.79,
+                        'net_flow_1d_usd': -617181.91,
+                        'net_flow_7d_usd': 2016529.85,
+                        'net_flow_30d_usd': 40535112.22,
+                        'usd_pegged_supply_usd': 52224525.84,
+                        'stablecoins_tracked': 22,
+                        'usds_dominance_pct': 55.54,
+                        'eure_dominance_pct': 23.01,
+                        'usdc_dominance_pct': 17.29,
+                        'usdt_dominance_pct': 1.35,
+                        'dai_dominance_pct': 0.05,
+                        'dominance_note': 'Shares of total Gnosis stablecoin supply (USD value, incl. '
+                                          'non-USD pegs such as EURe/ZCHF). USDC includes USDC.e (bridged) '
+                                          'if listed separately; USDT includes USDT0 if listed separately. '
+                                          'Native xDAI (Gnosis gas token, bridged DAI) is not tracked by '
+                                          'DefiLlama as a separate stablecoin; DAI/USDS circulating on '
+                                          'Gnosis are reported instead.',
+                        'featured': {'USDS': 38732524.6,
+                                     'EURE': 16048439.76,
+                                     'USDC': 12059467.49,
+                                     'USDT': 942870.27,
+                                     'BREAD': 350547.86,
+                                     'ZCHF': 1372519.06},
+                        'top_stablecoins': [{'symbol': 'USDS',
+                                             'name': 'Sky Dollar',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9998120162499999,
+                                             'supply_usd': 38732524.6,
+                                             'share_pct': 55.54,
+                                             'change_1d_pct': -0.11,
+                                             'change_7d_pct': -0.79,
+                                             'change_30d_pct': None},
+                                            {'symbol': 'EURE',
+                                             'name': 'Monerium EUR emoney',
+                                             'peg_type': 'peggedEUR',
+                                             'price_usd': 1.070156029392517,
+                                             'supply_usd': 16048439.76,
+                                             'share_pct': 23.01,
+                                             'change_1d_pct': -3.79,
+                                             'change_7d_pct': 16.16,
+                                             'change_30d_pct': 17.14},
+                                            {'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9998240325,
+                                             'supply_usd': 12059467.49,
+                                             'share_pct': 17.29,
+                                             'change_1d_pct': 0.49,
+                                             'change_7d_pct': 0.81,
+                                             'change_30d_pct': -3.08}],
+                        'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'gnosis_yields': {'min_pool_tvl_usd': 1000000.0,
+                   'gnosis_pools_total': 20,
+                   'gnosis_pools_above_min_tvl': 6,
+                   'gnosis_pools_below_min_tvl': 14,
+                   'largest_gnosis_pools_any_tvl': [{'project': 'sdai',
+                                                     'symbol': 'SDAI',
+                                                     'pool_meta': None,
+                                                     'tvl_usd': 29965887.0,
+                                                     'apy_pct': 4.698,
+                                                     'apy_mean_30d_pct': 4.833,
+                                                     'stablecoin': True},
+                                                    {'project': 'aave-v3',
+                                                     'symbol': 'WSTETH',
+                                                     'pool_meta': None,
+                                                     'tvl_usd': 17487867.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_mean_30d_pct': 0.0,
+                                                     'stablecoin': False}],
+                   'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with '
+                                   'TVL >= $1M; largest_gnosis_pools_any_tvl lists the biggest Gnosis pools '
+                                   'regardless of size.',
+                   'top_pools_by_tvl': [{'project': 'sdai',
+                                         'symbol': 'SDAI',
+                                         'pool_meta': None,
+                                         'tvl_usd': 29965887.0,
+                                         'apy_pct': 4.698,
+                                         'apy_mean_30d_pct': 4.833,
+                                         'stablecoin': True},
+                                        {'project': 'aave-v3',
+                                         'symbol': 'WSTETH',
+                                         'pool_meta': None,
+                                         'tvl_usd': 17487867.0,
+                                         'apy_pct': 0.0,
+                                         'apy_mean_30d_pct': 0.0,
+                                         'stablecoin': False}],
+                   'top_stablecoin_pools_by_apy': [{'project': 'sdai',
+                                                    'symbol': 'SDAI',
+                                                    'pool_meta': None,
+                                                    'tvl_usd': 29965887.0,
+                                                    'apy_pct': 4.698,
+                                                    'apy_mean_30d_pct': 4.833,
+                                                    'stablecoin': True},
+                                                   {'project': 'frankencoin',
+                                                    'symbol': 'ZCHF',
+                                                    'pool_meta': 'Savings',
+                                                    'tvl_usd': 1015440.0,
+                                                    'apy_pct': 3.5,
+                                                    'apy_mean_30d_pct': 3.5,
+                                                    'stablecoin': True}],
+                   'tvl_weighted_stablecoin_apy_pct': 4.308,
+                   'best_stablecoin_pool': {'project': 'sdai',
+                                            'symbol': 'SDAI',
+                                            'pool_meta': None,
+                                            'tvl_usd': 29965887.0,
+                                            'apy_pct': 4.698,
+                                            'apy_mean_30d_pct': 4.833,
+                                            'stablecoin': True},
+                   'projects': [{'project': 'aave-v3',
+                                 'pools_above_min_tvl': 4,
+                                 'tvl_usd': 30672363.0,
+                                 'best_stable_apy_pct': 1.764},
+                                {'project': 'sdai',
+                                 'pools_above_min_tvl': 1,
+                                 'tvl_usd': 29965887.0,
+                                 'best_stable_apy_pct': 4.698}]},
+ 'summary': 'Gnosis stablecoin supply $69.7M (-0.88% 1d, +2.98% 7d, +138.79% 30d; 7d net flow $2.0M); USDS '
+            'dominance 55.54%, EURe dominance 23.01%, USDC dominance 17.29%, DAI dominance 0.05%. Featured: '
+            'USDS $38.7M, EURE $16.0M, USDC $12.1M, USDT $942.9k, BREAD $350.5k, ZCHF $1.4M, BRLA $91.0k, '
+            'USDP $73.6k, DAI $37.2k, GHO $17.7k, EURS $398.17. 6 Gnosis pools with TVL >= $1M; TVL-weighted '
+            'stablecoin APY 4.308%; best stablecoin pool sdai SDAI at 4.698% APY ($30.0M).'}
+
+_GNOSIS_BR_EXAMPLE: dict = {'as_of': '2026-12-24T10:19:59+00:00',
+ 'chain': 'Gnosis',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 69742235.47,
+                   'stablecoin_change_1d_pct': -0.88,
+                   'stablecoin_change_7d_pct': 2.98,
+                   'stablecoin_change_30d_pct': 138.79,
+                   'net_flow_7d_usd': 2016529.85,
+                   'protocol_tvl_weighted_change_7d_pct': 1.65,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'gnosis_chain': {'gnosis_tvl_usd': 65959000.21,
+                  'global_tvl_rank': 26,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60424160919.22,
+                  'share_of_all_defi_tvl_pct': 0.109,
+                  'chains_ranked_above': [{'chain': 'Pharos', 'tvl_usd': 101322003.02},
+                                          {'chain': 'Flare', 'tvl_usd': 99256962.01}],
+                  'chains_ranked_below': [{'chain': 'Tempo', 'tvl_usd': 65607195.86},
+                                          {'chain': 'Cronos', 'tvl_usd': 59014135.98}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77}]},
+ 'top_protocols': {'leader': 'RealT Tokens',
+                   'leader_share_pct': 56.66,
+                   'top3_share_pct': 79.08,
+                   'hhi': 3611.2,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'RealT Tokens',
+                             'category': 'RWA',
+                             'gnosis_tvl_usd': 155061183.79,
+                             'share_of_gnosis_defi_pct': 56.66,
+                             'tvl_change_1d_pct': 0.01,
+                             'tvl_change_7d_pct': 0.01},
+                            {'protocol': 'Aave V3',
+                             'category': 'Lending',
+                             'gnosis_tvl_usd': 31393834.09,
+                             'share_of_gnosis_defi_pct': 11.47,
+                             'tvl_change_1d_pct': 1.44,
+                             'tvl_change_7d_pct': 6.63},
+                            {'protocol': 'sDAI',
+                             'category': 'Yield',
+                             'gnosis_tvl_usd': 29960966.8,
+                             'share_of_gnosis_defi_pct': 10.95,
+                             'tvl_change_1d_pct': -0.11,
+                             'tvl_change_7d_pct': 0.04}]},
+ 'stablecoins': {'total_gnosis_stablecoin_supply_usd': 69742235.47,
+                 'total_change_1d_pct': -0.88,
+                 'total_change_7d_pct': 2.98,
+                 'total_change_30d_pct': 138.79,
+                 'net_flow_7d_usd': 2016529.85,
+                 'usds_dominance_pct': 55.54,
+                 'eure_dominance_pct': 23.01,
+                 'usdc_dominance_pct': 17.29,
+                 'usdt_dominance_pct': 1.35,
+                 'dai_dominance_pct': 0.05,
+                 'featured': {'USDS': 38732524.6,
+                              'EURE': 16048439.76,
+                              'USDC': 12059467.49,
+                              'USDT': 942870.27,
+                              'BREAD': 350547.86,
+                              'ZCHF': 1372519.06}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 4.308,
+                'best_stablecoin_pool': {'project': 'sdai',
+                                         'symbol': 'SDAI',
+                                         'pool_meta': None,
+                                         'tvl_usd': 29965887.0,
+                                         'apy_pct': 4.698,
+                                         'apy_mean_30d_pct': 4.833,
+                                         'stablecoin': True},
+                'top_stablecoin_pools_by_apy': [{'project': 'sdai',
+                                                 'symbol': 'SDAI',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 29965887.0,
+                                                 'apy_pct': 4.698,
+                                                 'apy_mean_30d_pct': 4.833,
+                                                 'stablecoin': True},
+                                                {'project': 'frankencoin',
+                                                 'symbol': 'ZCHF',
+                                                 'pool_meta': 'Savings',
+                                                 'tvl_usd': 1015440.0,
+                                                 'apy_pct': 3.5,
+                                                 'apy_mean_30d_pct': 3.5,
+                                                 'stablecoin': True}],
+                'top_pools_by_tvl': [{'project': 'sdai',
+                                      'symbol': 'SDAI',
+                                      'pool_meta': None,
+                                      'tvl_usd': 29965887.0,
+                                      'apy_pct': 4.698,
+                                      'apy_mean_30d_pct': 4.833,
+                                      'stablecoin': True},
+                                     {'project': 'aave-v3',
+                                      'symbol': 'WSTETH',
+                                      'pool_meta': None,
+                                      'tvl_usd': 17487867.0,
+                                      'apy_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': False}],
+                'largest_gnosis_pools_any_tvl': [{'project': 'sdai',
+                                                  'symbol': 'SDAI',
+                                                  'pool_meta': None,
+                                                  'tvl_usd': 29965887.0,
+                                                  'apy_pct': 4.698,
+                                                  'apy_mean_30d_pct': 4.833,
+                                                  'stablecoin': True},
+                                                 {'project': 'aave-v3',
+                                                  'symbol': 'WSTETH',
+                                                  'pool_meta': None,
+                                                  'tvl_usd': 17487867.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': False}]},
+ 'agent_brief': 'Gnosis holds $66.0M TVL, #26 among 426 chains (0.109% of all DeFi TVL). Gnosis stablecoin '
+                'supply is $69.7M (-0.88% 1d, +2.98% 7d), signalling inflows; USDS dominance 55.54%, EURe '
+                'dominance 23.01%, USDC dominance 17.29%. RealT Tokens leads Gnosis DeFi with 56.66% share '
+                '(top-3 79.08%, HHI 3611.2, highly_concentrated). TVL-weighted Gnosis stablecoin APY is '
+                '4.308%, with sdai SDAI best at 4.698% ($30.0M TVL). Informational only; not financial '
+                'advice.'}
+
+
+GNOSIS_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/gnosis-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Gnosis Chain ecosystem size and structure: live Gnosis chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Gnosis DeFi protocols by Gnosis TVL (RealT Tokens, Aave V3, "
+            "sDAI, RealT RMM Marketplace V2, StakeWise V3 and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _GNOSIS_NO_PARAMS,
+        "output_example": _GNOSIS_TVL_EXAMPLE,
+        "tags": ["gnosis", "xdai", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/gnosis-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Gnosis stablecoin flows and yields: live Gnosis stablecoin supply breakdown (USDS, EURe, "
+            "USDC, USDT, ZCHF, BREAD, DAI and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDS/EURe/USDC "
+            "dominance; top Gnosis DeFi yield pools (sDAI, Aave V3, Frankencoin and others; "
+            "TVL >= $1M plus the largest Gnosis pools of any size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _GNOSIS_NO_PARAMS,
+        "output_example": _GNOSIS_YS_EXAMPLE,
+        "tags": ["gnosis", "xdai", "stablecoins", "yields", "apy", "sdai", "eure"],
+    },
+    "/v1/gnosis-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Gnosis Chain ecosystem call: structured agent brief combining the Gnosis capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDS/EURe/USDC dominance, and top Gnosis yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _GNOSIS_NO_PARAMS,
+        "output_example": _GNOSIS_BR_EXAMPLE,
+        "tags": ["gnosis", "xdai", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **GNOSIS_PRODUCTS}
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -890,7 +1281,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -937,6 +1328,28 @@ async def v1_rwa_allocation_brief() -> JSONResponse:
     return await _guard(rwa_allocation_brief())
 
 
+async def _run_gnosis(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/gnosis-tvl-protocols")
+async def v1_gnosis_tvl_protocols() -> JSONResponse:
+    return await _run_gnosis(gnosis_tvl_protocols())
+
+
+@app.get("/v1/gnosis-yields-stablecoins")
+async def v1_gnosis_yields_stablecoins() -> JSONResponse:
+    return await _run_gnosis(gnosis_yields_stablecoins())
+
+
+@app.get("/v1/gnosis-ecosystem-brief")
+async def v1_gnosis_ecosystem_brief() -> JSONResponse:
+    return await _run_gnosis(gnosis_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -948,6 +1361,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "gnosis_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in GNOSIS_PRODUCTS.items()},
     }
 
 
@@ -974,7 +1388,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -982,7 +1396,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -1010,6 +1424,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/rwa-tvl-leaders": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/tokenized-gold-tbills": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/rwa-allocation-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Gnosis Chain Ecosystem Intel]" for path, p in GNOSIS_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
