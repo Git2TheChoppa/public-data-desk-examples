@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from scanner import cross_venue_arb, event_consensus_brief, high_conviction_movers
+from mantleeco import mantle_ecosystem_brief, mantle_tvl_protocols, mantle_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -155,6 +156,500 @@ PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
+# --- Milestone #42: Mantle Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped, featured stablecoins as supply USD) so each Bazaar
+# extension stays under PayAI's discovery size limit; the live paid responses are unchanged and return full lists.
+_MANTLE_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_MANTLE_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T10:00:54+00:00',
+ 'chain': 'Mantle',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'mantle_chain': {'mantle_tvl_usd': 47972213.15,
+                  'global_tvl_rank': 32,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60424160919.22,
+                  'share_of_all_defi_tvl_pct': 0.079,
+                  'chains_ranked_above': [{'chain': 'dYdX', 'tvl_usd': 55015798.2},
+                                          {'chain': 'PulseChain', 'tvl_usd': 52068673.68}],
+                  'chains_ranked_below': [{'chain': 'Rootstock', 'tvl_usd': 41493741.41},
+                                          {'chain': 'Stacks', 'tvl_usd': 40037415.51}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77},
+                                  {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3994521642.24},
+                                  {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3670746480.2}]},
+ 'mantle_defi': {'mantle_defi_protocols_count': 95,
+                 'sum_mantle_defi_protocol_tvl_usd': 198673910.27,
+                 'top_protocols': [{'rank': 1,
+                                    'protocol': 'CIAN Yield Layer',
+                                    'slug': 'cian-yield-layer',
+                                    'category': 'Yield Aggregator',
+                                    'parent_protocol': 'parent#cian-protocol',
+                                    'mantle_tvl_usd': 149302937.77,
+                                    'share_of_mantle_defi_pct': 75.15,
+                                    'tvl_change_1d_pct': 1.47,
+                                    'tvl_change_7d_pct': 5.7,
+                                    'overlaps_underlying': False},
+                                   {'rank': 2,
+                                    'protocol': 'Aave V3',
+                                    'slug': 'aave-v3',
+                                    'category': 'Lending',
+                                    'parent_protocol': 'parent#aave',
+                                    'mantle_tvl_usd': 16235816.64,
+                                    'share_of_mantle_defi_pct': 8.17,
+                                    'tvl_change_1d_pct': 1.44,
+                                    'tvl_change_7d_pct': 6.63,
+                                    'overlaps_underlying': False},
+                                   {'rank': 3,
+                                    'protocol': 'Agni Finance',
+                                    'slug': 'agni-finance',
+                                    'category': 'Dexs',
+                                    'parent_protocol': None,
+                                    'mantle_tvl_usd': 12816510.94,
+                                    'share_of_mantle_defi_pct': 6.45,
+                                    'tvl_change_1d_pct': 0.64,
+                                    'tvl_change_7d_pct': 2.45,
+                                    'overlaps_underlying': False},
+                                   {'rank': 4,
+                                    'protocol': 'Merchant Moe Liquidity Book',
+                                    'slug': 'merchant-moe-liquidity-book',
+                                    'category': 'Dexs',
+                                    'parent_protocol': 'parent#merchant-moe',
+                                    'mantle_tvl_usd': 8012844.17,
+                                    'share_of_mantle_defi_pct': 4.03,
+                                    'tvl_change_1d_pct': 1.41,
+                                    'tvl_change_7d_pct': 3.35,
+                                    'overlaps_underlying': False},
+                                   {'rank': 5,
+                                    'protocol': 'Fluxion Network',
+                                    'slug': 'fluxion-network',
+                                    'category': 'Dexs',
+                                    'parent_protocol': None,
+                                    'mantle_tvl_usd': 5721571.92,
+                                    'share_of_mantle_defi_pct': 2.88,
+                                    'tvl_change_1d_pct': 1.1,
+                                    'tvl_change_7d_pct': -11.56,
+                                    'overlaps_underlying': False},
+                                   {'rank': 6,
+                                    'protocol': 'INIT Capital',
+                                    'slug': 'init-capital',
+                                    'category': 'Lending',
+                                    'parent_protocol': None,
+                                    'mantle_tvl_usd': 1495299.62,
+                                    'share_of_mantle_defi_pct': 0.75,
+                                    'tvl_change_1d_pct': 0.62,
+                                    'tvl_change_7d_pct': 2.09,
+                                    'overlaps_underlying': False},
+                                   {'rank': 7,
+                                    'protocol': 'Apex Omni',
+                                    'slug': 'apex-omni',
+                                    'category': 'Derivatives',
+                                    'parent_protocol': 'parent#apex-protocol',
+                                    'mantle_tvl_usd': 1152002.69,
+                                    'share_of_mantle_defi_pct': 0.58,
+                                    'tvl_change_1d_pct': 0.26,
+                                    'tvl_change_7d_pct': -1.7,
+                                    'overlaps_underlying': False},
+                                   {'rank': 8,
+                                    'protocol': 'Stargate V2',
+                                    'slug': 'stargate-v2',
+                                    'category': 'Cross Chain Bridge',
+                                    'parent_protocol': 'parent#stargate-finance',
+                                    'mantle_tvl_usd': 963747.74,
+                                    'share_of_mantle_defi_pct': 0.49,
+                                    'tvl_change_1d_pct': 0.19,
+                                    'tvl_change_7d_pct': 4.5,
+                                    'overlaps_underlying': False}],
+                 'concentration': {'hhi': 5781.9,
+                                   'hhi_label': 'highly_concentrated',
+                                   'top3_share_pct': 89.77,
+                                   'leader': 'CIAN Yield Layer',
+                                   'leader_share_pct': 75.15,
+                                   'basis': 'share of summed Mantle TVL across DeFi protocols (excludes CEX/Bridge '
+                                            'categories)'},
+                 'tvl_weighted_change_1d_pct': 1.38,
+                 'tvl_weighted_change_7d_pct': 4.88,
+                 'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                'momentum proxy.',
+                 'category_breakdown': [{'category': 'Yield Aggregator',
+                                         'mantle_tvl_usd': 149352070.76,
+                                         'share_pct': 75.17},
+                                        {'category': 'Dexs', 'mantle_tvl_usd': 27078151.38, 'share_pct': 13.63},
+                                        {'category': 'Lending', 'mantle_tvl_usd': 18000250.82, 'share_pct': 9.06},
+                                        {'category': 'Cross Chain Bridge',
+                                         'mantle_tvl_usd': 1403686.95,
+                                         'share_pct': 0.71},
+                                        {'category': 'Derivatives', 'mantle_tvl_usd': 1199469.35, 'share_pct': 0.6},
+                                        {'category': 'RWA', 'mantle_tvl_usd': 947485.74, 'share_pct': 0.48}],
+                 'non_defi_context': [{'protocol': 'Bybit', 'category': 'CEX', 'mantle_tvl_usd': 295666196.27},
+                                      {'protocol': 'LayerZero V2', 'category': 'Bridge', 'mantle_tvl_usd': 963496.08},
+                                      {'protocol': 'Zoomex', 'category': 'CEX', 'mantle_tvl_usd': 746489.83}]},
+ 'summary': 'Mantle chain TVL is $48.0M, rank #32 of 426 chains (0.079% of all-chain DeFi TVL). Top Mantle DeFi '
+            'protocols: CIAN Yield Layer $149.3M, Aave V3 $16.2M, Agni Finance $12.8M. Top-3 share 89.77%, HHI 5781.9 '
+            '(highly_concentrated); TVL-weighted protocol change +1.38% 1d / +4.88% 7d.'}
+
+_MANTLE_YS_EXAMPLE: dict = {'as_of': '2026-12-24T10:00:54+00:00',
+ 'chain': 'Mantle',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'mantle_stablecoins': {'total_mantle_stablecoin_supply_usd': 489885486.77,
+                        'total_change_1d_pct': 0.85,
+                        'total_change_7d_pct': 1.84,
+                        'total_change_30d_pct': -0.56,
+                        'net_flow_1d_usd': 4121935.69,
+                        'net_flow_7d_usd': 8836932.65,
+                        'net_flow_30d_usd': -2771931.34,
+                        'usd_pegged_supply_usd': 489885486.77,
+                        'stablecoins_tracked': 9,
+                        'usde_dominance_pct': 9.11,
+                        'usdc_dominance_pct': 3.27,
+                        'usdt_dominance_pct': 85.85,
+                        'dominance_note': 'Shares of total Mantle stablecoin supply (USD value, incl. non-USD pegs). '
+                                          'USDC includes USDC.e (bridged) if listed separately; USDT includes USDT0 if '
+                                          "listed separately; USDe dominance is USDe's share of Mantle stablecoin "
+                                          'supply.',
+                        'featured': {'USDC': 16012169.95, 'USDT': 420566788.94, 'USDE': 44616247.53, 'GRAI': 6392.99},
+                        'top_stablecoins': [{'symbol': 'USDT',
+                                             'name': 'Tether',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9989,
+                                             'supply_usd': 420566788.94,
+                                             'share_pct': 85.85,
+                                             'change_1d_pct': 0.9,
+                                             'change_7d_pct': 0.26,
+                                             'change_30d_pct': -0.91},
+                                            {'symbol': 'USDe',
+                                             'name': 'Ethena USDe',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9997789919999999,
+                                             'supply_usd': 44616247.53,
+                                             'share_pct': 9.11,
+                                             'change_1d_pct': -0.03,
+                                             'change_7d_pct': 0.07,
+                                             'change_30d_pct': -8.98},
+                                            {'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9998589024,
+                                             'supply_usd': 16012169.95,
+                                             'share_pct': 3.27,
+                                             'change_1d_pct': 2.46,
+                                             'change_7d_pct': 92.77,
+                                             'change_30d_pct': 51.43}],
+                        'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'mantle_yields': {'min_pool_tvl_usd': 1000000.0,
+                   'mantle_pools_total': 38,
+                   'mantle_pools_above_min_tvl': 4,
+                   'mantle_pools_below_min_tvl': 34,
+                   'largest_mantle_pools_any_tvl': [{'project': 'aave-v3',
+                                                     'symbol': 'SYRUPUSDT',
+                                                     'pool_meta': None,
+                                                     'pool_id': '4dfb0ee0-6fa3-4b8b-83f7-b92e83f5242f',
+                                                     'tvl_usd': 5845229.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_base_pct': 0.0,
+                                                     'apy_reward_pct': None,
+                                                     'apy_mean_30d_pct': 0.0,
+                                                     'stablecoin': True,
+                                                     'il_risk': 'no'},
+                                                    {'project': 'aave-v3',
+                                                     'symbol': 'FBTC',
+                                                     'pool_meta': None,
+                                                     'pool_id': '6654267d-19f2-4245-8e18-3670f699e490',
+                                                     'tvl_usd': 5069199.0,
+                                                     'apy_pct': 0.0,
+                                                     'apy_base_pct': 0.0,
+                                                     'apy_reward_pct': None,
+                                                     'apy_mean_30d_pct': 0.0,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'no'},
+                                                    {'project': 'fluxion-network',
+                                                     'symbol': 'USDT0-WETH',
+                                                     'pool_meta': '0.3%',
+                                                     'pool_id': '70f8fccf-080b-5d78-8a67-0e87a0a578a5',
+                                                     'tvl_usd': 4077502.0,
+                                                     'apy_pct': 6.672,
+                                                     'apy_base_pct': 6.672,
+                                                     'apy_reward_pct': None,
+                                                     'apy_mean_30d_pct': 13.498,
+                                                     'stablecoin': False,
+                                                     'il_risk': 'yes'}],
+                   'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                   '$1M; largest_mantle_pools_any_tvl lists the biggest Mantle pools regardless of '
+                                   'size.',
+                   'top_pools_by_tvl': [{'project': 'aave-v3',
+                                         'symbol': 'SYRUPUSDT',
+                                         'pool_meta': None,
+                                         'pool_id': '4dfb0ee0-6fa3-4b8b-83f7-b92e83f5242f',
+                                         'tvl_usd': 5845229.0,
+                                         'apy_pct': 0.0,
+                                         'apy_base_pct': 0.0,
+                                         'apy_reward_pct': None,
+                                         'apy_mean_30d_pct': 0.0,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                                        {'project': 'aave-v3',
+                                         'symbol': 'FBTC',
+                                         'pool_meta': None,
+                                         'pool_id': '6654267d-19f2-4245-8e18-3670f699e490',
+                                         'tvl_usd': 5069199.0,
+                                         'apy_pct': 0.0,
+                                         'apy_base_pct': 0.0,
+                                         'apy_reward_pct': None,
+                                         'apy_mean_30d_pct': 0.0,
+                                         'stablecoin': False,
+                                         'il_risk': 'no'},
+                                        {'project': 'fluxion-network',
+                                         'symbol': 'USDT0-WETH',
+                                         'pool_meta': '0.3%',
+                                         'pool_id': '70f8fccf-080b-5d78-8a67-0e87a0a578a5',
+                                         'tvl_usd': 4077502.0,
+                                         'apy_pct': 6.672,
+                                         'apy_base_pct': 6.672,
+                                         'apy_reward_pct': None,
+                                         'apy_mean_30d_pct': 13.498,
+                                         'stablecoin': False,
+                                         'il_risk': 'yes'}],
+                   'top_stablecoin_pools_by_apy': [{'project': 'aave-v3',
+                                                    'symbol': 'USDT0',
+                                                    'pool_meta': None,
+                                                    'pool_id': '47da0cdd-7b1d-4927-9545-20b53b73afa8',
+                                                    'tvl_usd': 2661830.0,
+                                                    'apy_pct': 4.476,
+                                                    'apy_base_pct': 2.173,
+                                                    'apy_reward_pct': 2.303,
+                                                    'apy_mean_30d_pct': 5.52,
+                                                    'stablecoin': True,
+                                                    'il_risk': 'no'}],
+                   'tvl_weighted_stablecoin_apy_pct': 4.476,
+                   'best_stablecoin_pool': {'project': 'aave-v3',
+                                            'symbol': 'USDT0',
+                                            'pool_meta': None,
+                                            'pool_id': '47da0cdd-7b1d-4927-9545-20b53b73afa8',
+                                            'tvl_usd': 2661830.0,
+                                            'apy_pct': 4.476,
+                                            'apy_base_pct': 2.173,
+                                            'apy_reward_pct': 2.303,
+                                            'apy_mean_30d_pct': 5.52,
+                                            'stablecoin': True,
+                                            'il_risk': 'no'},
+                   'projects': [{'project': 'aave-v3',
+                                 'pools_above_min_tvl': 3,
+                                 'tvl_usd': 13576258.0,
+                                 'best_stable_apy_pct': 4.476},
+                                {'project': 'fluxion-network',
+                                 'pools_above_min_tvl': 1,
+                                 'tvl_usd': 4077502.0,
+                                 'best_stable_apy_pct': None}]},
+ 'summary': 'Mantle stablecoin supply $489.9M (+0.85% 1d, +1.84% 7d, -0.56% 30d; 7d net flow $8.8M); USDe dominance '
+            '9.11%, USDC dominance 3.27%, USDT dominance 85.85%. Featured: USDC $16.0M, USDT $420.6M, USDE $44.6M, '
+            'GRAI $6.4k. 4 Mantle pools with TVL >= $1M; TVL-weighted stablecoin APY 4.476%; best stablecoin pool '
+            'aave-v3 USDT0 at 4.476% APY ($2.7M).'}
+
+_MANTLE_BR_EXAMPLE: dict = {'as_of': '2026-12-24T10:00:54+00:00',
+ 'chain': 'Mantle',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'inflows',
+                   'stablecoin_supply_usd': 489885486.77,
+                   'stablecoin_change_1d_pct': 0.85,
+                   'stablecoin_change_7d_pct': 1.84,
+                   'stablecoin_change_30d_pct': -0.56,
+                   'net_flow_7d_usd': 8836932.65,
+                   'protocol_tvl_weighted_change_7d_pct': 4.88,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'mantle_chain': {'mantle_tvl_usd': 47972213.15,
+                  'global_tvl_rank': 32,
+                  'chains_ranked': 426,
+                  'all_chains_tvl_usd': 60424160919.22,
+                  'share_of_all_defi_tvl_pct': 0.079,
+                  'chains_ranked_above': [{'chain': 'dYdX', 'tvl_usd': 55015798.2},
+                                          {'chain': 'PulseChain', 'tvl_usd': 52068673.68}],
+                  'chains_ranked_below': [{'chain': 'Rootstock', 'tvl_usd': 41493741.41},
+                                          {'chain': 'Stacks', 'tvl_usd': 40037415.51}],
+                  'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                                  {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                                  {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77},
+                                  {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3994521642.24},
+                                  {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3670746480.2}]},
+ 'top_protocols': {'leader': 'CIAN Yield Layer',
+                   'leader_share_pct': 75.15,
+                   'top3_share_pct': 89.77,
+                   'hhi': 5781.9,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'CIAN Yield Layer',
+                             'category': 'Yield Aggregator',
+                             'mantle_tvl_usd': 149302937.77,
+                             'share_of_mantle_defi_pct': 75.15,
+                             'tvl_change_1d_pct': 1.47,
+                             'tvl_change_7d_pct': 5.7},
+                            {'protocol': 'Aave V3',
+                             'category': 'Lending',
+                             'mantle_tvl_usd': 16235816.64,
+                             'share_of_mantle_defi_pct': 8.17,
+                             'tvl_change_1d_pct': 1.44,
+                             'tvl_change_7d_pct': 6.63},
+                            {'protocol': 'Agni Finance',
+                             'category': 'Dexs',
+                             'mantle_tvl_usd': 12816510.94,
+                             'share_of_mantle_defi_pct': 6.45,
+                             'tvl_change_1d_pct': 0.64,
+                             'tvl_change_7d_pct': 2.45},
+                            {'protocol': 'Merchant Moe Liquidity Book',
+                             'category': 'Dexs',
+                             'mantle_tvl_usd': 8012844.17,
+                             'share_of_mantle_defi_pct': 4.03,
+                             'tvl_change_1d_pct': 1.41,
+                             'tvl_change_7d_pct': 3.35}]},
+ 'stablecoins': {'total_mantle_stablecoin_supply_usd': 489885486.77,
+                 'total_change_1d_pct': 0.85,
+                 'total_change_7d_pct': 1.84,
+                 'total_change_30d_pct': -0.56,
+                 'net_flow_7d_usd': 8836932.65,
+                 'usde_dominance_pct': 9.11,
+                 'usdc_dominance_pct': 3.27,
+                 'usdt_dominance_pct': 85.85,
+                 'featured': {'USDC': 16012169.95, 'USDT': 420566788.94, 'USDE': 44616247.53, 'GRAI': 6392.99}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 4.476,
+                'best_stablecoin_pool': {'project': 'aave-v3',
+                                         'symbol': 'USDT0',
+                                         'pool_meta': None,
+                                         'pool_id': '47da0cdd-7b1d-4927-9545-20b53b73afa8',
+                                         'tvl_usd': 2661830.0,
+                                         'apy_pct': 4.476,
+                                         'apy_base_pct': 2.173,
+                                         'apy_reward_pct': 2.303,
+                                         'apy_mean_30d_pct': 5.52,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                'top_stablecoin_pools_by_apy': [{'project': 'aave-v3',
+                                                 'symbol': 'USDT0',
+                                                 'pool_meta': None,
+                                                 'pool_id': '47da0cdd-7b1d-4927-9545-20b53b73afa8',
+                                                 'tvl_usd': 2661830.0,
+                                                 'apy_pct': 4.476,
+                                                 'apy_base_pct': 2.173,
+                                                 'apy_reward_pct': 2.303,
+                                                 'apy_mean_30d_pct': 5.52,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'}],
+                'top_pools_by_tvl': [{'project': 'aave-v3',
+                                      'symbol': 'SYRUPUSDT',
+                                      'pool_meta': None,
+                                      'pool_id': '4dfb0ee0-6fa3-4b8b-83f7-b92e83f5242f',
+                                      'tvl_usd': 5845229.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': True,
+                                      'il_risk': 'no'},
+                                     {'project': 'aave-v3',
+                                      'symbol': 'FBTC',
+                                      'pool_meta': None,
+                                      'pool_id': '6654267d-19f2-4245-8e18-3670f699e490',
+                                      'tvl_usd': 5069199.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}],
+                'largest_mantle_pools_any_tvl': [{'project': 'aave-v3',
+                                                  'symbol': 'SYRUPUSDT',
+                                                  'pool_meta': None,
+                                                  'pool_id': '4dfb0ee0-6fa3-4b8b-83f7-b92e83f5242f',
+                                                  'tvl_usd': 5845229.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': None,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'aave-v3',
+                                                  'symbol': 'FBTC',
+                                                  'pool_meta': None,
+                                                  'pool_id': '6654267d-19f2-4245-8e18-3670f699e490',
+                                                  'tvl_usd': 5069199.0,
+                                                  'apy_pct': 0.0,
+                                                  'apy_base_pct': 0.0,
+                                                  'apy_reward_pct': None,
+                                                  'apy_mean_30d_pct': 0.0,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'fluxion-network',
+                                                  'symbol': 'USDT0-WETH',
+                                                  'pool_meta': '0.3%',
+                                                  'pool_id': '70f8fccf-080b-5d78-8a67-0e87a0a578a5',
+                                                  'tvl_usd': 4077502.0,
+                                                  'apy_pct': 6.672,
+                                                  'apy_base_pct': 6.672,
+                                                  'apy_reward_pct': None,
+                                                  'apy_mean_30d_pct': 13.498,
+                                                  'stablecoin': False,
+                                                  'il_risk': 'yes'}]},
+ 'agent_brief': 'Mantle holds $48.0M TVL, #32 among 426 chains (0.079% of all DeFi TVL). Mantle stablecoin supply is '
+                '$489.9M (+0.85% 1d, +1.84% 7d), signalling inflows; USDe dominance 9.11%, USDC dominance 3.27%, USDT '
+                'dominance 85.85%. CIAN Yield Layer leads Mantle DeFi with 75.15% share (top-3 89.77%, HHI 5781.9, '
+                'highly_concentrated). TVL-weighted Mantle stablecoin APY is 4.476%, with aave-v3 USDT0 best at 4.476% '
+                '($2.7M TVL). Informational only; not financial advice.'}
+
+MANTLE_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/mantle-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Mantle ecosystem size and structure: live Mantle chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Mantle DeFi protocols by Mantle TVL (CIAN Yield Layer, "
+            "Aave V3, Agni Finance, Merchant Moe and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _MANTLE_NO_PARAMS,
+        "output_example": _MANTLE_TVL_EXAMPLE,
+        "tags": ["mantle", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/mantle-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Mantle stablecoin flows and yields: live Mantle stablecoin supply breakdown (USDT, "
+            "USDe, USDC, AUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDT/USDe/USDC "
+            "dominance; top Mantle DeFi yield pools (Aave V3, Fluxion Network and others; "
+            "TVL >= $1M plus the largest Mantle pools of any size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _MANTLE_NO_PARAMS,
+        "output_example": _MANTLE_YS_EXAMPLE,
+        "tags": ["mantle", "stablecoins", "yields", "apy"],
+    },
+    "/v1/mantle-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Mantle ecosystem call: structured agent brief combining the Mantle capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDT/USDe/USDC dominance, and top Mantle yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _MANTLE_NO_PARAMS,
+        "output_example": _MANTLE_BR_EXAMPLE,
+        "tags": ["mantle", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **MANTLE_PRODUCTS}
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -182,7 +677,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -243,6 +738,28 @@ async def v1_event_consensus_brief(
 
 
 
+async def _run_mantle(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/mantle-tvl-protocols")
+async def v1_mantle_tvl_protocols() -> JSONResponse:
+    return await _run_mantle(mantle_tvl_protocols())
+
+
+@app.get("/v1/mantle-yields-stablecoins")
+async def v1_mantle_yields_stablecoins() -> JSONResponse:
+    return await _run_mantle(mantle_yields_stablecoins())
+
+
+@app.get("/v1/mantle-ecosystem-brief")
+async def v1_mantle_ecosystem_brief() -> JSONResponse:
+    return await _run_mantle(mantle_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -254,6 +771,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "mantle_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in MANTLE_PRODUCTS.items()},
     }
 
 
@@ -280,7 +798,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -288,7 +806,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -315,6 +833,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/cross-venue-arb": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/high-conviction-movers": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/event-consensus-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Mantle Ecosystem Intel]" for path, p in MANTLE_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
