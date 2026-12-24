@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from scanner import crypto_spot_breadth, macro_regime_snapshot, treasury_yield_curve
+from troneco import tron_ecosystem_brief, tron_tvl_protocols, tron_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -142,6 +143,501 @@ PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 
+# --- Milestone #35: Tron Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped) so each Bazaar extension stays under PayAI's
+# discovery size limit; the live paid responses are unchanged and return full lists.
+_TRON_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_TRON_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T08:44:36+00:00',
+ 'chain': 'Tron',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'tron_chain': {'tron_tvl_usd': 3985936793.88,
+                'global_tvl_rank': 4,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60082828898.76,
+                'share_of_all_defi_tvl_pct': 6.634,
+                'chains_ranked_above': [{'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                        {'chain': 'Solana', 'tvl_usd': 4074078112.05}],
+                'chains_ranked_below': [{'chain': 'BSC', 'tvl_usd': 3642316313.66},
+                                        {'chain': 'Hyperliquid L1', 'tvl_usd': 2323600472.28}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 32870574607.46},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4074078112.05},
+                                {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985936793.88},
+                                {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3642316313.66}]},
+ 'tron_defi': {'tron_defi_protocols_count': 35,
+               'sum_tron_defi_protocol_tvl_usd': 6825844859.88,
+               'top_protocols': [{'rank': 1,
+                                  'protocol': 'JustLend sTRX',
+                                  'slug': 'justlend-strx',
+                                  'category': 'Liquid Staking',
+                                  'parent_protocol': 'parent#justlend',
+                                  'tron_tvl_usd': 2828327483.67,
+                                  'share_of_tron_defi_pct': 41.44,
+                                  'tvl_change_1d_pct': 0.58,
+                                  'tvl_change_7d_pct': 2.27,
+                                  'overlaps_underlying': False},
+                                 {'rank': 2,
+                                  'protocol': 'JustLend V1',
+                                  'slug': 'justlend-v1',
+                                  'category': 'Lending',
+                                  'parent_protocol': 'parent#justlend',
+                                  'tron_tvl_usd': 2600353228.25,
+                                  'share_of_tron_defi_pct': 38.1,
+                                  'tvl_change_1d_pct': -0.19,
+                                  'tvl_change_7d_pct': 3.43,
+                                  'overlaps_underlying': False},
+                                 {'rank': 3,
+                                  'protocol': 'USDD',
+                                  'slug': 'usdd',
+                                  'category': 'CDP',
+                                  'parent_protocol': None,
+                                  'tron_tvl_usd': 881589170.72,
+                                  'share_of_tron_defi_pct': 12.92,
+                                  'tvl_change_1d_pct': -0.18,
+                                  'tvl_change_7d_pct': 1.53,
+                                  'overlaps_underlying': False},
+                                 {'rank': 4,
+                                  'protocol': 'SUNSwap V2',
+                                  'slug': 'sunswap-v2',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#sun',
+                                  'tron_tvl_usd': 232795640.74,
+                                  'share_of_tron_defi_pct': 3.41,
+                                  'tvl_change_1d_pct': 1.59,
+                                  'tvl_change_7d_pct': 0.86,
+                                  'overlaps_underlying': False},
+                                 {'rank': 5,
+                                  'protocol': 'SunSwap V4',
+                                  'slug': 'sunswap-v4',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#sun',
+                                  'tron_tvl_usd': 149027416.88,
+                                  'share_of_tron_defi_pct': 2.18,
+                                  'tvl_change_1d_pct': 0.1,
+                                  'tvl_change_7d_pct': 0.48,
+                                  'overlaps_underlying': False},
+                                 {'rank': 6,
+                                  'protocol': 'SUNSwap V3',
+                                  'slug': 'sunswap-v3',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#sun',
+                                  'tron_tvl_usd': 69090938.09,
+                                  'share_of_tron_defi_pct': 1.01,
+                                  'tvl_change_1d_pct': 0.03,
+                                  'tvl_change_7d_pct': 0.52,
+                                  'overlaps_underlying': False},
+                                 {'rank': 7,
+                                  'protocol': 'SUNSwap V1',
+                                  'slug': 'sunswap-v1',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#sun',
+                                  'tron_tvl_usd': 42677392.69,
+                                  'share_of_tron_defi_pct': 0.63,
+                                  'tvl_change_1d_pct': 1.7,
+                                  'tvl_change_7d_pct': 1.03,
+                                  'overlaps_underlying': False},
+                                 {'rank': 8,
+                                  'protocol': 'CatFee Staking Vault',
+                                  'slug': 'catfee-staking-vault',
+                                  'category': 'Staking Pool',
+                                  'parent_protocol': None,
+                                  'tron_tvl_usd': 8993422.23,
+                                  'share_of_tron_defi_pct': 0.13,
+                                  'tvl_change_1d_pct': 0.81,
+                                  'tvl_change_7d_pct': 2.52,
+                                  'overlaps_underlying': False}],
+               'concentration': {'hhi': 3352.8,
+                                 'hhi_label': 'highly_concentrated',
+                                 'top3_share_pct': 92.45,
+                                 'leader': 'JustLend sTRX',
+                                 'leader_share_pct': 41.44,
+                                 'basis': 'share of summed Tron TVL across DeFi protocols (excludes CEX/Bridge '
+                                          'categories)'},
+               'tvl_weighted_change_1d_pct': 0.21,
+               'tvl_weighted_change_7d_pct': 2.5,
+               'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                              'momentum proxy.',
+               'category_breakdown': [{'category': 'Liquid Staking', 'tron_tvl_usd': 2828342550.72, 'share_pct': 41.44},
+                                      {'category': 'Lending', 'tron_tvl_usd': 2602419227.79, 'share_pct': 38.13},
+                                      {'category': 'CDP', 'tron_tvl_usd': 881589170.72, 'share_pct': 12.92},
+                                      {'category': 'Dexs', 'tron_tvl_usd': 498187255.47, 'share_pct': 7.3},
+                                      {'category': 'Staking Pool', 'tron_tvl_usd': 9010073.15, 'share_pct': 0.13},
+                                      {'category': 'RWA', 'tron_tvl_usd': 2551718.1, 'share_pct': 0.04}],
+               'non_defi_context': [{'protocol': 'HTX', 'category': 'CEX', 'tron_tvl_usd': 2537803688.24},
+                                    {'protocol': 'Binance CEX', 'category': 'CEX', 'tron_tvl_usd': 2180435702.29},
+                                    {'protocol': 'JustCryptos', 'category': 'Bridge', 'tron_tvl_usd': 1597761083.1}]},
+ 'summary': 'Tron chain TVL is $3.99B, rank #4 of 426 chains (6.634% of all-chain DeFi TVL). Top Tron DeFi protocols: '
+            'JustLend sTRX $2.83B, JustLend V1 $2.60B, USDD $881.6M. Top-3 share 92.45%, HHI 3352.8 '
+            '(highly_concentrated); TVL-weighted protocol change +0.21% 1d / +2.50% 7d.'}
+
+_TRON_YS_EXAMPLE: dict = {'as_of': '2026-12-24T08:44:37+00:00',
+ 'chain': 'Tron',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'tron_stablecoins': {'total_tron_stablecoin_supply_usd': 90199755137.82,
+                      'total_change_1d_pct': -0.01,
+                      'total_change_7d_pct': -1.31,
+                      'total_change_30d_pct': -3.01,
+                      'net_flow_1d_usd': -12246275.36,
+                      'net_flow_7d_usd': -1194256285.18,
+                      'net_flow_30d_usd': -2802660524.43,
+                      'usd_pegged_supply_usd': 90199419737.35,
+                      'stablecoins_tracked': 16,
+                      'usdc_dominance_pct': 0.03,
+                      'usdt_dominance_pct': 98.4,
+                      'dominance_note': 'USDC includes USDC.e (bridged) if listed separately; USDT includes USDT0 if '
+                                        'listed separately.',
+                      'featured': {'USDT': 88752646153.86,
+                                   'USDC': 27924551.37,
+                                   'USDD': 1133121835.21,
+                                   'TUSD': 168247283.07,
+                                   'USDJ': 234301.94,
+                                   'USD1': 10048518.25,
+                                   'USDE': 3.7,
+                                   'PYUSD': 23.0},
+                      'top_stablecoins': [{'symbol': 'USDT',
+                                           'name': 'Tether',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.99884,
+                                           'supply_usd': 88752646153.86,
+                                           'share_pct': 98.4,
+                                           'change_1d_pct': -0.0,
+                                           'change_7d_pct': -1.34,
+                                           'change_30d_pct': -3.04},
+                                          {'symbol': 'USDD',
+                                           'name': 'USDD',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9954154434965062,
+                                           'supply_usd': 1133121835.21,
+                                           'share_pct': 1.26,
+                                           'change_1d_pct': -1.07,
+                                           'change_7d_pct': 0.79,
+                                           'change_30d_pct': -1.68},
+                                          {'symbol': 'TUSD',
+                                           'name': 'TrueUSD',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9984204758749999,
+                                           'supply_usd': 168247283.07,
+                                           'share_pct': 0.19,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0},
+                                          {'symbol': 'U',
+                                           'name': 'United Stables',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 1.00000541689914,
+                                           'supply_usd': 55000497.93,
+                                           'share_pct': 0.06,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': 0.0}],
+                      'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'tron_yields': {'min_pool_tvl_usd': 1000000.0,
+                 'tron_pools_total': 25,
+                 'tron_pools_above_min_tvl': 16,
+                 'top_pools_by_tvl': [{'project': 'justlend-strx',
+                                       'symbol': 'STRX',
+                                       'pool_meta': None,
+                                       'pool_id': '9c268e8f-da01-5a7b-95df-fb2ac994c655',
+                                       'tvl_usd': 2817955079.0,
+                                       'apy_pct': 4.101,
+                                       'apy_base_pct': 4.101,
+                                       'apy_reward_pct': None,
+                                       'apy_mean_30d_pct': 4.124,
+                                       'stablecoin': False,
+                                       'il_risk': 'no'},
+                                      {'project': 'justlend-v1',
+                                       'symbol': 'ETH',
+                                       'pool_meta': None,
+                                       'pool_id': 'ae255d3e-5f02-4edd-aab3-ba43eead3a06',
+                                       'tvl_usd': 741960907.0,
+                                       'apy_pct': 0.001,
+                                       'apy_base_pct': 0.001,
+                                       'apy_reward_pct': 0.0,
+                                       'apy_mean_30d_pct': 0.001,
+                                       'stablecoin': False,
+                                       'il_risk': 'no'},
+                                      {'project': 'justlend-v1',
+                                       'symbol': 'STRX',
+                                       'pool_meta': None,
+                                       'pool_id': '31e2bebc-85e6-4974-b2e3-7f24675095cf',
+                                       'tvl_usd': 671073589.0,
+                                       'apy_pct': 0.002,
+                                       'apy_base_pct': 0.002,
+                                       'apy_reward_pct': 0.0,
+                                       'apy_mean_30d_pct': 0.002,
+                                       'stablecoin': False,
+                                       'il_risk': 'no'},
+                                      {'project': 'justlend-v1',
+                                       'symbol': 'TRX',
+                                       'pool_meta': None,
+                                       'pool_id': '90d3f42a-8700-4b9f-baa8-090a3c4322c9',
+                                       'tvl_usd': 450987217.0,
+                                       'apy_pct': 0.377,
+                                       'apy_base_pct': 0.377,
+                                       'apy_reward_pct': 0.0,
+                                       'apy_mean_30d_pct': 0.398,
+                                       'stablecoin': False,
+                                       'il_risk': 'no'}],
+                 'top_stablecoin_pools_by_apy': [{'project': 'justlend-v1',
+                                                  'symbol': 'USDD',
+                                                  'pool_meta': None,
+                                                  'pool_id': 'f179ea6c-3345-432f-b727-9e68e7881105',
+                                                  'tvl_usd': 392011687.0,
+                                                  'apy_pct': 4.163,
+                                                  'apy_base_pct': 0.001,
+                                                  'apy_reward_pct': 4.162,
+                                                  'apy_mean_30d_pct': 4.014,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'justlend-v1',
+                                                  'symbol': 'USDT',
+                                                  'pool_meta': None,
+                                                  'pool_id': 'dac406f6-5600-437e-849d-f03daa383864',
+                                                  'tvl_usd': 88501809.0,
+                                                  'apy_pct': 1.946,
+                                                  'apy_base_pct': 1.946,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 2.008,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'},
+                                                 {'project': 'justlend-v1',
+                                                  'symbol': 'TUSD',
+                                                  'pool_meta': None,
+                                                  'pool_id': '535daca1-b457-48be-b93f-82b7a7fa1e0a',
+                                                  'tvl_usd': 1313603.0,
+                                                  'apy_pct': 0.838,
+                                                  'apy_base_pct': 0.838,
+                                                  'apy_reward_pct': 0.0,
+                                                  'apy_mean_30d_pct': 1.204,
+                                                  'stablecoin': True,
+                                                  'il_risk': 'no'}],
+                 'tvl_weighted_stablecoin_apy_pct': 3.721,
+                 'best_stablecoin_pool': {'project': 'justlend-v1',
+                                          'symbol': 'USDD',
+                                          'pool_meta': None,
+                                          'pool_id': 'f179ea6c-3345-432f-b727-9e68e7881105',
+                                          'tvl_usd': 392011687.0,
+                                          'apy_pct': 4.163,
+                                          'apy_base_pct': 0.001,
+                                          'apy_reward_pct': 4.162,
+                                          'apy_mean_30d_pct': 4.014,
+                                          'stablecoin': True,
+                                          'il_risk': 'no'},
+                 'projects': [{'project': 'justlend-strx',
+                               'pools_above_min_tvl': 1,
+                               'tvl_usd': 2817955079.0,
+                               'best_stable_apy_pct': None},
+                              {'project': 'justlend-v1',
+                               'pools_above_min_tvl': 13,
+                               'tvl_usd': 2671181539.0,
+                               'best_stable_apy_pct': 4.163},
+                              {'project': 'tr-energy',
+                               'pools_above_min_tvl': 1,
+                               'tvl_usd': 76625894.0,
+                               'best_stable_apy_pct': None}]},
+ 'summary': 'Tron stablecoin supply $90.20B (-0.01% 1d, -1.31% 7d, -3.01% 30d; 7d net flow $-1.19B); USDC dominance '
+            '0.03%, USDT dominance 98.4%. Featured: USDT $88.75B, USDC $27.9M, USDD $1.13B, TUSD $168.2M, USDJ '
+            '$234.3k, USD1 $10.0M, USDE $3.70, PYUSD $23.00. 16 Tron pools with TVL >= $1M; TVL-weighted stablecoin '
+            'APY 3.721%; best stablecoin pool justlend-v1 USDD at 4.163% APY ($392.0M).'}
+
+_TRON_BR_EXAMPLE: dict = {'as_of': '2026-12-24T08:44:37+00:00',
+ 'chain': 'Tron',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 90199755137.82,
+                   'stablecoin_change_1d_pct': -0.01,
+                   'stablecoin_change_7d_pct': -1.31,
+                   'stablecoin_change_30d_pct': -3.01,
+                   'net_flow_7d_usd': -1194256285.18,
+                   'protocol_tvl_weighted_change_7d_pct': 2.5,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'tron_chain': {'tron_tvl_usd': 3985936793.88,
+                'global_tvl_rank': 4,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60082828898.76,
+                'share_of_all_defi_tvl_pct': 6.634,
+                'chains_ranked_above': [{'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                        {'chain': 'Solana', 'tvl_usd': 4074078112.05}],
+                'chains_ranked_below': [{'chain': 'BSC', 'tvl_usd': 3642316313.66},
+                                        {'chain': 'Hyperliquid L1', 'tvl_usd': 2323600472.28}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 32870574607.46},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4092492732.58},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4074078112.05},
+                                {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985936793.88},
+                                {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3642316313.66}]},
+ 'top_protocols': {'leader': 'JustLend sTRX',
+                   'leader_share_pct': 41.44,
+                   'top3_share_pct': 92.45,
+                   'hhi': 3352.8,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'JustLend sTRX',
+                             'category': 'Liquid Staking',
+                             'tron_tvl_usd': 2828327483.67,
+                             'share_of_tron_defi_pct': 41.44,
+                             'tvl_change_1d_pct': 0.58,
+                             'tvl_change_7d_pct': 2.27},
+                            {'protocol': 'JustLend V1',
+                             'category': 'Lending',
+                             'tron_tvl_usd': 2600353228.25,
+                             'share_of_tron_defi_pct': 38.1,
+                             'tvl_change_1d_pct': -0.19,
+                             'tvl_change_7d_pct': 3.43},
+                            {'protocol': 'USDD',
+                             'category': 'CDP',
+                             'tron_tvl_usd': 881589170.72,
+                             'share_of_tron_defi_pct': 12.92,
+                             'tvl_change_1d_pct': -0.18,
+                             'tvl_change_7d_pct': 1.53},
+                            {'protocol': 'SUNSwap V2',
+                             'category': 'Dexs',
+                             'tron_tvl_usd': 232795640.74,
+                             'share_of_tron_defi_pct': 3.41,
+                             'tvl_change_1d_pct': 1.59,
+                             'tvl_change_7d_pct': 0.86},
+                            {'protocol': 'SunSwap V4',
+                             'category': 'Dexs',
+                             'tron_tvl_usd': 149027416.88,
+                             'share_of_tron_defi_pct': 2.18,
+                             'tvl_change_1d_pct': 0.1,
+                             'tvl_change_7d_pct': 0.48}]},
+ 'stablecoins': {'total_tron_stablecoin_supply_usd': 90199755137.82,
+                 'total_change_1d_pct': -0.01,
+                 'total_change_7d_pct': -1.31,
+                 'total_change_30d_pct': -3.01,
+                 'net_flow_7d_usd': -1194256285.18,
+                 'usdc_dominance_pct': 0.03,
+                 'usdt_dominance_pct': 98.4,
+                 'featured': {'USDT': 88752646153.86,
+                              'USDC': 27924551.37,
+                              'USDD': 1133121835.21,
+                              'TUSD': 168247283.07,
+                              'USDJ': 234301.94,
+                              'USD1': 10048518.25,
+                              'USDE': 3.7,
+                              'PYUSD': 23.0}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 3.721,
+                'best_stablecoin_pool': {'project': 'justlend-v1',
+                                         'symbol': 'USDD',
+                                         'pool_meta': None,
+                                         'pool_id': 'f179ea6c-3345-432f-b727-9e68e7881105',
+                                         'tvl_usd': 392011687.0,
+                                         'apy_pct': 4.163,
+                                         'apy_base_pct': 0.001,
+                                         'apy_reward_pct': 4.162,
+                                         'apy_mean_30d_pct': 4.014,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                'top_stablecoin_pools_by_apy': [{'project': 'justlend-v1',
+                                                 'symbol': 'USDD',
+                                                 'pool_meta': None,
+                                                 'pool_id': 'f179ea6c-3345-432f-b727-9e68e7881105',
+                                                 'tvl_usd': 392011687.0,
+                                                 'apy_pct': 4.163,
+                                                 'apy_base_pct': 0.001,
+                                                 'apy_reward_pct': 4.162,
+                                                 'apy_mean_30d_pct': 4.014,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'},
+                                                {'project': 'justlend-v1',
+                                                 'symbol': 'USDT',
+                                                 'pool_meta': None,
+                                                 'pool_id': 'dac406f6-5600-437e-849d-f03daa383864',
+                                                 'tvl_usd': 88501809.0,
+                                                 'apy_pct': 1.946,
+                                                 'apy_base_pct': 1.946,
+                                                 'apy_reward_pct': 0.0,
+                                                 'apy_mean_30d_pct': 2.008,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'}],
+                'top_pools_by_tvl': [{'project': 'justlend-strx',
+                                      'symbol': 'STRX',
+                                      'pool_meta': None,
+                                      'pool_id': '9c268e8f-da01-5a7b-95df-fb2ac994c655',
+                                      'tvl_usd': 2817955079.0,
+                                      'apy_pct': 4.101,
+                                      'apy_base_pct': 4.101,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 4.124,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'justlend-v1',
+                                      'symbol': 'ETH',
+                                      'pool_meta': None,
+                                      'pool_id': 'ae255d3e-5f02-4edd-aab3-ba43eead3a06',
+                                      'tvl_usd': 741960907.0,
+                                      'apy_pct': 0.001,
+                                      'apy_base_pct': 0.001,
+                                      'apy_reward_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.001,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}]},
+ 'agent_brief': 'Tron holds $3.99B TVL, #4 among 426 chains (6.634% of all DeFi TVL). Tron stablecoin supply is '
+                '$90.20B (-0.01% 1d, -1.31% 7d), signalling outflows; USDC dominance 0.03%, USDT dominance 98.4%. '
+                'JustLend sTRX leads Tron DeFi with 41.44% share (top-3 92.45%, HHI 3352.8, highly_concentrated). '
+                'TVL-weighted Tron stablecoin APY is 3.721%, with justlend-v1 USDD best at 4.163% ($392.0M TVL). '
+                'Informational only; not financial advice.'}
+
+
+TRON_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/tron-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Tron ecosystem size and structure: live Tron chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Tron DeFi protocols by Tron TVL (JustLend sTRX, "
+            "JustLend V1, USDD, SUNSwap V2/V3/V4, stUSDT, SUN.io and others) with category, 1d/7d growth and share; protocol "
+            "concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, with "
+            "stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _TRON_NO_PARAMS,
+        "output_example": _TRON_TVL_EXAMPLE,
+        "tags": ["tron", "tvl", "defi", "protocols", "concentration"],
+    },
+    "/v1/tron-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Tron stablecoin flows and yields: live Tron stablecoin supply breakdown (USDT, "
+            "USDD, TUSD, USDJ, USD1, USDC and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDT/USDC "
+            "dominance; top Tron DeFi yield pools (JustLend, stUSDT, TR Energy and others, "
+            "TVL >= $1M) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _TRON_NO_PARAMS,
+        "output_example": _TRON_YS_EXAMPLE,
+        "tags": ["tron", "stablecoins", "yields", "flows"],
+    },
+    "/v1/tron-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Tron ecosystem call: structured agent brief combining the Tron capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDT/USDC dominance, and top Tron yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _TRON_NO_PARAMS,
+        "output_example": _TRON_BR_EXAMPLE,
+        "tags": ["tron", "ecosystem", "brief", "agent"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **TRON_PRODUCTS}
+
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -169,7 +665,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -218,6 +714,28 @@ async def v1_macro_regime_snapshot() -> JSONResponse:
     return await _guard(macro_regime_snapshot())
 
 
+async def _run_tron(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/tron-tvl-protocols")
+async def v1_tron_tvl_protocols() -> JSONResponse:
+    return await _run_tron(tron_tvl_protocols())
+
+
+@app.get("/v1/tron-yields-stablecoins")
+async def v1_tron_yields_stablecoins() -> JSONResponse:
+    return await _run_tron(tron_yields_stablecoins())
+
+
+@app.get("/v1/tron-ecosystem-brief")
+async def v1_tron_ecosystem_brief() -> JSONResponse:
+    return await _run_tron(tron_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -229,6 +747,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "tron_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in TRON_PRODUCTS.items()},
     }
 
 
@@ -255,7 +774,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -263,7 +782,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -290,6 +809,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/treasury-yield-curve": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/crypto-spot-breadth": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/macro-regime-snapshot": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Tron Ecosystem Intel]" for path, p in TRON_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
