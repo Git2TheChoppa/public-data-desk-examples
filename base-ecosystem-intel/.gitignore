@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.log
+*.pid
+*.bak*
+PUBLIC_URL.txt
+.env
+selfsettle.py
+bazaar_scan.py
+balances.py
