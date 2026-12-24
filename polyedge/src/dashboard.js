@@ -6,6 +6,7 @@ export function renderDashboard(baseUrl) {
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PolyEdge — Live Polymarket Arbitrage, Mispricing & Mover Scanner</title>
+<meta name="allmcps-verification" content="allmcps-site-verification=polyedge:5ca40732-ab29-4a74-8e27-cb8cb225aa2b" />
 <meta name="description" content="Live Polymarket scanner: multi-outcome arbitrage and mispricing baskets priced from real order books, 24h biggest movers, volume spikes and wide-spread markets. Free dashboard, Pro API and MCP for traders and AI agents.">
 <style>
 :root{--bg:#070b12;--panel:#0e1522;--panel2:#121b2b;--line:#1e2a3d;--txt:#e6edf7;--mut:#8a9bb5;--grn:#22c58b;--red:#ff5c7a;--amb:#f5b942;--blu:#4f8cff;--pur:#a678ff}
@@ -122,6 +123,7 @@ footer{color:var(--mut);padding:24px 0 40px;font-size:12px}
 { "mcpServers": { "polyedge": { "url": "${baseUrl}/mcp" } } }</pre>
 </section>
 <p class="muted">Listed on Glama: <a href="https://glama.ai/mcp/connectors/com.onrender.polyedge-4m8z/poly-edge-live-mcp-public-data-desk" rel="noopener">PolyEdge Live MCP (Public Data Desk)</a>. Browse the tools, see the quality score, and test the server online with the MCP Inspector.</p>
+<p class="muted"><a href="https://allmcps.com/mcp/polyedge?verify=5ca40732-ab29-4a74-8e27-cb8cb225aa2b"><img src="https://allmcps.com/api/badge/polyedge?style=directory" alt="AllMCPs" height="40" /></a></p>
 <footer>PolyEdge by Public Data Desk · Data: Polymarket public APIs · Not affiliated with Polymarket · Informational only, not financial advice · Contact: ${CONFIG.contactEmail}</footer>
 </main>
 <script>
