@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from intel import gas_and_pools, normalize_address, token_check, wallet_profile
+from blasteco import blast_ecosystem_brief, blast_tvl_protocols, blast_yields_stablecoins
 from baseeco import base_ecosystem_brief, base_tvl_protocols, base_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -683,7 +684,234 @@ ECO_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **ECO_PRODUCTS}
+
+# --- Milestone #46: Blast Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24 (each well under PayAI's 5KB output.example limit).
+# Live note: DefiLlama currently reports Blast chain TVL = $0 and no Blast yield pools, so the protocol/pool lists
+# in these examples are empty with explanatory data_note fields; the handlers fill them automatically if DefiLlama
+# reports Blast TVL/pools again.
+_BLAST_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_BLAST_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T10:38:27+00:00',
+ 'chain': 'Blast',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'blast_chain': {'blast_tvl_usd': 0.0,
+                 'global_tvl_rank': 283,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60540401154.04,
+                 'share_of_all_defi_tvl_pct': 0.0,
+                 'chains_ranked_above': [{'chain': 'Boba_Bnb', 'tvl_usd': 0.0},
+                                         {'chain': 'ZetaChain', 'tvl_usd': 0.0}],
+                 'chains_ranked_below': [{'chain': 'Polygon zkEVM', 'tvl_usd': 0.0},
+                                         {'chain': 'ThunderCore', 'tvl_usd': 0.0}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33187380988.56},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4130404226.48},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4091521061.37},
+                                 {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3996262308.4},
+                                 {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3672993057.49}],
+                 'chains_with_positive_tvl': 273,
+                 'rank_note': 'Blast TVL is $0 on DefiLlama; rank #283 is a tie among the 153 chains '
+                              'reporting $0 TVL (only 273 chains report TVL > $0).'},
+ 'blast_defi': {'blast_defi_protocols_count': 0,
+                'blast_protocols_listed_by_defillama': 148,
+                'data_note': 'DefiLlama currently reports $0 Blast TVL for all 148 protocols that list '
+                             'Blast, so no Blast DeFi protocols are ranked and concentration is undefined.',
+                'sum_blast_defi_protocol_tvl_usd': 0,
+                'top_protocols': [],
+                'concentration': {'hhi': None,
+                                  'hhi_label': None,
+                                  'top3_share_pct': None,
+                                  'leader': None,
+                                  'leader_share_pct': None,
+                                  'basis': 'share of summed Blast TVL across DeFi protocols (excludes '
+                                           'CEX/Bridge categories)'},
+                'tvl_weighted_change_1d_pct': None,
+                'tvl_weighted_change_7d_pct': None,
+                'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used '
+                               'as a momentum proxy.',
+                'category_breakdown': [],
+                'non_defi_context': []},
+ 'summary': 'Blast chain TVL is $0, rank #283 of 426 chains (0.0% of all-chain DeFi TVL). DefiLlama '
+            'currently reports $0 Blast TVL for all 148 protocols that list Blast, so no Blast DeFi '
+            'protocols are ranked and concentration is undefined.'}
+
+_BLAST_YS_EXAMPLE: dict = {'as_of': '2026-12-24T10:38:28+00:00',
+ 'chain': 'Blast',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'blast_stablecoins': {'total_blast_stablecoin_supply_usd': 8630344.43,
+                       'total_change_1d_pct': -0.0,
+                       'total_change_7d_pct': -0.13,
+                       'total_change_30d_pct': -21.74,
+                       'net_flow_1d_usd': -17.82,
+                       'net_flow_7d_usd': -11269.59,
+                       'net_flow_30d_usd': -2397617.21,
+                       'usd_pegged_supply_usd': 8630344.43,
+                       'stablecoins_tracked': 1,
+                       'usdb_dominance_pct': 100.0,
+                       'usde_dominance_pct': 0.0,
+                       'frxusd_dominance_pct': 0.0,
+                       'usdc_dominance_pct': 0.0,
+                       'usdt_dominance_pct': 0.0,
+                       'dominance_note': 'Shares of total Blast stablecoin supply (USD value, incl. any '
+                                         'non-USD pegs). USDC includes USDC.e (bridged) if listed '
+                                         'separately; USDT includes USDT0 if listed separately. USDB is '
+                                         "Blast's native rebasing stablecoin.",
+                       'blast_stablecoins_listed_by_defillama': 6,
+                       'featured': {'USDB': {'symbol': 'USDB',
+                                             'name': 'USDB Blast',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': None,
+                                             'supply_usd': 8630344.43,
+                                             'share_pct': 100.0,
+                                             'change_1d_pct': -0.0,
+                                             'change_7d_pct': -0.13,
+                                             'change_30d_pct': -21.74}},
+                       'top_stablecoins': [{'symbol': 'USDB',
+                                            'name': 'USDB Blast',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': None,
+                                            'supply_usd': 8630344.43,
+                                            'share_pct': 100.0,
+                                            'change_1d_pct': -0.0,
+                                            'change_7d_pct': -0.13,
+                                            'change_30d_pct': -21.74}],
+                       'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'blast_yields': {'min_pool_tvl_usd': 1000000.0,
+                  'blast_pools_total': 0,
+                  'blast_pools_above_min_tvl': 0,
+                  'blast_pools_below_min_tvl': 0,
+                  'data_note': "DefiLlama yields currently lists no Blast pools (chain 'Blast' is absent "
+                               'from /pools, which covers 102 chains), so pool rankings and the TVL-weighted '
+                               'stablecoin APY are empty.',
+                  'largest_blast_pools_any_tvl': [],
+                  'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with '
+                                  'TVL >= $1M; largest_blast_pools_any_tvl lists the biggest Blast pools '
+                                  'regardless of size.',
+                  'top_pools_by_tvl': [],
+                  'top_stablecoin_pools_by_apy': [],
+                  'tvl_weighted_stablecoin_apy_pct': None,
+                  'best_stablecoin_pool': None,
+                  'projects': []},
+ 'summary': 'Blast stablecoin supply $8.6M (-0.00% 1d, -0.13% 7d, -21.74% 30d; 7d net flow $-11.3k); USDB '
+            'dominance 100.0%, USDC dominance 0.0%, USDT dominance 0.0%. Featured: USDB $8.6M. DefiLlama '
+            "yields currently lists no Blast pools (chain 'Blast' is absent from /pools, which covers 102 "
+            'chains), so pool rankings and the TVL-weighted stablecoin APY are empty.'}
+
+_BLAST_BR_EXAMPLE: dict = {'as_of': '2026-12-24T10:38:28+00:00',
+ 'chain': 'Blast',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 8630344.43,
+                   'stablecoin_change_1d_pct': -0.0,
+                   'stablecoin_change_7d_pct': -0.13,
+                   'stablecoin_change_30d_pct': -21.74,
+                   'net_flow_7d_usd': -11269.59,
+                   'protocol_tvl_weighted_change_7d_pct': None,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'blast_chain': {'blast_tvl_usd': 0.0,
+                 'global_tvl_rank': 283,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60540401154.04,
+                 'share_of_all_defi_tvl_pct': 0.0,
+                 'chains_ranked_above': [{'chain': 'Boba_Bnb', 'tvl_usd': 0.0},
+                                         {'chain': 'ZetaChain', 'tvl_usd': 0.0}],
+                 'chains_ranked_below': [{'chain': 'Polygon zkEVM', 'tvl_usd': 0.0},
+                                         {'chain': 'ThunderCore', 'tvl_usd': 0.0}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33187380988.56},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4130404226.48},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4091521061.37},
+                                 {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3996262308.4},
+                                 {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3672993057.49}],
+                 'chains_with_positive_tvl': 273,
+                 'rank_note': 'Blast TVL is $0 on DefiLlama; rank #283 is a tie among the 153 chains '
+                              'reporting $0 TVL (only 273 chains report TVL > $0).'},
+ 'top_protocols': {'leader': None,
+                   'leader_share_pct': None,
+                   'top3_share_pct': None,
+                   'hhi': None,
+                   'hhi_label': None,
+                   'top5': []},
+ 'stablecoins': {'total_blast_stablecoin_supply_usd': 8630344.43,
+                 'total_change_1d_pct': -0.0,
+                 'total_change_7d_pct': -0.13,
+                 'total_change_30d_pct': -21.74,
+                 'net_flow_7d_usd': -11269.59,
+                 'usdb_dominance_pct': 100.0,
+                 'usdc_dominance_pct': 0.0,
+                 'usdt_dominance_pct': 0.0,
+                 'usde_dominance_pct': 0.0,
+                 'frxusd_dominance_pct': 0.0,
+                 'featured': {'USDB': 8630344.43}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [],
+                'largest_blast_pools_any_tvl': []},
+ 'agent_brief': 'Blast holds $0 TVL, #283 among 426 chains (0.0% of all DeFi TVL). Blast stablecoin supply '
+                'is $8.6M (-0.00% 1d, -0.13% 7d), signalling neutral; USDB dominance 100.0%, USDC dominance '
+                '0.0%, USDT dominance 0.0%. DefiLlama currently reports $0 Blast TVL for all 148 protocols '
+                'that list Blast, so no Blast DeFi protocols are ranked and concentration is undefined. '
+                "DefiLlama yields currently lists no Blast pools (chain 'Blast' is absent from /pools, which "
+                'covers 102 chains), so pool rankings and the TVL-weighted stablecoin APY are empty. '
+                'Informational only; not financial advice.'}
+
+BLAST_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/blast-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Blast ecosystem size and structure: live Blast chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Blast DeFi protocols by Blast TVL (Thruster, Juice Finance, "
+            "Ambient and others when tracked) with category, 1d/7d growth and share; protocol concentration (HHI + "
+            "top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, with "
+            "stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _BLAST_NO_PARAMS,
+        "output_example": _BLAST_TVL_EXAMPLE,
+        "tags": ["blast", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/blast-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Blast stablecoin flows and yields: live Blast stablecoin supply breakdown (USDB, USDC, "
+            "USDT, USDe, frxUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and "
+            "USDB/USDC/USDT dominance; top Blast DeFi yield pools (TVL >= $1M plus the largest Blast pools of any "
+            "size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _BLAST_NO_PARAMS,
+        "output_example": _BLAST_YS_EXAMPLE,
+        "tags": ["blast", "stablecoins", "yields", "apy", "usdb"],
+    },
+    "/v1/blast-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Blast ecosystem call: structured agent brief combining the Blast capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and USDB/USDC/USDT dominance, and top Blast yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _BLAST_NO_PARAMS,
+        "output_example": _BLAST_BR_EXAMPLE,
+        "tags": ["blast", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **ECO_PRODUCTS, **BLAST_PRODUCTS}
 
 
 def public_base(request: Request | None = None) -> str:
@@ -801,6 +1029,28 @@ async def v1_base_ecosystem_brief() -> JSONResponse:
         raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
 
 
+async def _run_blast(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/blast-tvl-protocols")
+async def v1_blast_tvl_protocols() -> JSONResponse:
+    return await _run_blast(blast_tvl_protocols())
+
+
+@app.get("/v1/blast-yields-stablecoins")
+async def v1_blast_yields_stablecoins() -> JSONResponse:
+    return await _run_blast(blast_yields_stablecoins())
+
+
+@app.get("/v1/blast-ecosystem-brief")
+async def v1_blast_ecosystem_brief() -> JSONResponse:
+    return await _run_blast(blast_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -813,6 +1063,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in ECO_PRODUCTS.items()},
+        "blast_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in BLAST_PRODUCTS.items()},
     }
 
 
@@ -873,6 +1124,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /openapi.json": "free OpenAPI",
             **{f"GET {path}" + ("?address=0x..." if p["input"] else ""): f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic)" for path, p in PRODUCTS.items()},
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Base Ecosystem Intel]" for path, p in ECO_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Blast Ecosystem Intel]" for path, p in BLAST_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
