@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from avaxeco import avalanche_ecosystem_brief, avalanche_tvl_protocols, avalanche_yields_stablecoins
+from monadeco import monad_ecosystem_brief, monad_tvl_protocols, monad_yields_stablecoins
 from scanner import borrow_stress_brief, lending_rates_top, utilization_spikes
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -662,7 +663,444 @@ AVAX_PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
-ALL_PRODUCTS = {**PRODUCTS, **AVAX_PRODUCTS}
+
+# --- Milestone #59: Monad Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples are live snapshots taken 2026-12-24, trimmed (fewer list rows) to stay well
+# under PayAI's 5KB output.example limit; live responses return the full lists.
+_MONAD_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_MONAD_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T13:44:41+00:00',
+ 'chain': 'Monad',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'monad_chain': {'monad_tvl_usd': 634190178.74,
+                 'global_tvl_rank': 9,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60600832248.15,
+                 'share_of_all_defi_tvl_pct': 1.047,
+                 'chains_ranked_above': [{'chain': 'Arbitrum', 'tvl_usd': 1097098924.36},
+                                         {'chain': 'Robinhood Chain', 'tvl_usd': 993050358.23}],
+                 'chains_ranked_below': [{'chain': 'Polygon', 'tvl_usd': 599025366.94},
+                                         {'chain': 'Arc', 'tvl_usd': 578721790.71}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+                 'chains_with_positive_tvl': 274,
+                 'rank_note': None,
+                 'chain_key_note': 'DefiLlama chain key "Monad"; verified live on DefiLlama /v2/chains, protocols and '
+                                   'stablecoins.'},
+ 'monad_defi': {'monad_defi_protocols_count': 142,
+                'monad_protocols_listed_by_defillama': 162,
+                'data_note': None,
+                'sum_monad_defi_protocol_tvl_usd': 1225637354.25,
+                'top_protocols': [{'rank': 1,
+                                   'protocol': 'Aave V3',
+                                   'slug': 'aave-v3',
+                                   'category': 'Lending',
+                                   'parent_protocol': 'parent#aave',
+                                   'monad_tvl_usd': 223911714.27,
+                                   'share_of_monad_defi_pct': 18.27,
+                                   'tvl_change_1d_pct': 2.24,
+                                   'tvl_change_7d_pct': 5.96,
+                                   'overlaps_underlying': False},
+                                  {'rank': 2,
+                                   'protocol': 'Euler V2',
+                                   'slug': 'euler-v2',
+                                   'category': 'Lending',
+                                   'parent_protocol': 'parent#euler',
+                                   'monad_tvl_usd': 126124735.29,
+                                   'share_of_monad_defi_pct': 10.29,
+                                   'tvl_change_1d_pct': 0.47,
+                                   'tvl_change_7d_pct': 0.43,
+                                   'overlaps_underlying': False},
+                                  {'rank': 3,
+                                   'protocol': 'Curvance',
+                                   'slug': 'curvance',
+                                   'category': 'Lending',
+                                   'parent_protocol': None,
+                                   'monad_tvl_usd': 124101119.17,
+                                   'share_of_monad_defi_pct': 10.13,
+                                   'tvl_change_1d_pct': 0.12,
+                                   'tvl_change_7d_pct': -3.13,
+                                   'overlaps_underlying': False},
+                                  {'rank': 4,
+                                   'protocol': 'Valos',
+                                   'slug': 'valos',
+                                   'category': 'RWA',
+                                   'parent_protocol': None,
+                                   'monad_tvl_usd': 106894571.32,
+                                   'share_of_monad_defi_pct': 8.72,
+                                   'tvl_change_1d_pct': 0.03,
+                                   'tvl_change_7d_pct': 0.16,
+                                   'overlaps_underlying': False},
+                                  {'rank': 5,
+                                   'protocol': 'Morpho Blue',
+                                   'slug': 'morpho-blue',
+                                   'category': 'Lending',
+                                   'parent_protocol': 'parent#morpho',
+                                   'monad_tvl_usd': 106283862.19,
+                                   'share_of_monad_defi_pct': 8.67,
+                                   'tvl_change_1d_pct': 1.13,
+                                   'tvl_change_7d_pct': 3.95,
+                                   'overlaps_underlying': False}],
+                'concentration': {'hhi': 881.9,
+                                  'hhi_label': 'unconcentrated',
+                                  'top3_share_pct': 38.68,
+                                  'leader': 'Aave V3',
+                                  'leader_share_pct': 18.27,
+                                  'basis': 'share of summed Monad TVL across DeFi protocols (excludes CEX/Bridge '
+                                           'categories)'},
+                'tvl_weighted_change_1d_pct': 1.07,
+                'tvl_weighted_change_7d_pct': 2.2,
+                'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                               'momentum proxy.',
+                'category_breakdown': [{'category': 'Lending', 'monad_tvl_usd': 583402353.64, 'share_pct': 47.6},
+                                       {'category': 'Risk Curators', 'monad_tvl_usd': 241470602.38, 'share_pct': 19.7},
+                                       {'category': 'RWA', 'monad_tvl_usd': 110580859.05, 'share_pct': 9.02},
+                                       {'category': 'Onchain Capital Allocator',
+                                        'monad_tvl_usd': 109952359.52,
+                                        'share_pct': 8.97},
+                                       {'category': 'CDP', 'monad_tvl_usd': 69697820.6, 'share_pct': 5.69}],
+                'non_defi_context': [{'protocol': 'Bybit', 'category': 'CEX', 'monad_tvl_usd': 4581812.89},
+                                     {'protocol': 'Bitget', 'category': 'CEX', 'monad_tvl_usd': 2734305.17},
+                                     {'protocol': 'Gate', 'category': 'CEX', 'monad_tvl_usd': 2629013.11}]},
+ 'summary': 'Monad chain TVL is $634.2M, rank #9 of 426 chains (1.047% of all-chain DeFi TVL). Top Monad DeFi '
+            'protocols: Aave V3 $223.9M, Euler V2 $126.1M, Curvance $124.1M. Top-3 share 38.68%, HHI 881.9 '
+            '(unconcentrated); TVL-weighted protocol change +1.07% 1d / +2.20% 7d.'}
+
+_MONAD_YS_EXAMPLE: dict = {'as_of': '2026-12-24T13:44:42+00:00',
+ 'chain': 'Monad',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'monad_stablecoins': {'total_monad_stablecoin_supply_usd': 472545539.52,
+                       'total_change_1d_pct': -0.32,
+                       'total_change_7d_pct': -6.94,
+                       'total_change_30d_pct': -22.57,
+                       'net_flow_1d_usd': -1515176.16,
+                       'net_flow_7d_usd': -35260870.43,
+                       'net_flow_30d_usd': -137771894.12,
+                       'usd_pegged_supply_usd': 472017916.1,
+                       'stablecoins_tracked': 25,
+                       'usde_dominance_pct': 21.19,
+                       'usdc_dominance_pct': 32.66,
+                       'usdt_dominance_pct': 2.68,
+                       'dai_dominance_pct': 0.0,
+                       'frax_dominance_pct': 0.0,
+                       'ausd_dominance_pct': 4.84,
+                       'dominance_note': 'Shares of total Monad stablecoin supply (USD value, incl. any non-USD pegs). '
+                                         'USDC includes USDC.e (bridged) if listed separately; USDT includes USDT0 if '
+                                         'listed separately.',
+                       'monad_stablecoins_listed_by_defillama': 28,
+                       'featured': {'USDC': {'symbol': 'USDC',
+                                             'name': 'USD Coin',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9997691759999998,
+                                             'supply_usd': 154318481.17,
+                                             'share_pct': 32.66,
+                                             'change_1d_pct': -2.76,
+                                             'change_7d_pct': -10.05,
+                                             'change_30d_pct': -17.34},
+                                    'USDT': {'symbol': 'USDT',
+                                             'name': 'Tether',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.99898,
+                                             'supply_usd': 12685743.58,
+                                             'share_pct': 2.68,
+                                             'change_1d_pct': 16.51,
+                                             'change_7d_pct': -33.78,
+                                             'change_30d_pct': -59.98},
+                                    'USDE': {'symbol': 'USDe',
+                                             'name': 'Ethena USDe',
+                                             'peg_type': 'peggedUSD',
+                                             'price_usd': 0.9997691759999998,
+                                             'supply_usd': 100123105.88,
+                                             'share_pct': 21.19,
+                                             'change_1d_pct': 0.0,
+                                             'change_7d_pct': 25.79,
+                                             'change_30d_pct': 35.53}},
+                       'unpriced_stablecoins': [{'symbol': 'JPYm',
+                                                 'name': 'Mento Japanese Yen',
+                                                 'peg_type': 'peggedJPY',
+                                                 'supply_native': 26301.06,
+                                                 'native_unit': 'JPY',
+                                                 'price_usd': None,
+                                                 'note': 'DefiLlama reports no USD price, so this asset is excluded '
+                                                         'from USD supply totals.'}],
+                       'no_price_stablecoins': [],
+                       'depegged_stablecoins': [],
+                       'priced_stablecoin_supply_usd': 425375781.35,
+                       'data_quality_note': 'DefiLlama reports Monad circulating supply at peg value. Assets with '
+                                            'price_usd null (if any) and deeply depegged assets (price < $0.90) are '
+                                            'still counted at peg value in total_monad_stablecoin_supply_usd; '
+                                            'priced_stablecoin_supply_usd excludes assets with no price.',
+                       'top_stablecoins': [{'symbol': 'USDC',
+                                            'name': 'USD Coin',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9997691759999998,
+                                            'supply_usd': 154318481.17,
+                                            'share_pct': 32.66,
+                                            'change_1d_pct': -2.76,
+                                            'change_7d_pct': -10.05,
+                                            'change_30d_pct': -17.34},
+                                           {'symbol': 'USDe',
+                                            'name': 'Ethena USDe',
+                                            'peg_type': 'peggedUSD',
+                                            'price_usd': 0.9997691759999998,
+                                            'supply_usd': 100123105.88,
+                                            'share_pct': 21.19,
+                                            'change_1d_pct': 0.0,
+                                            'change_7d_pct': 25.79,
+                                            'change_30d_pct': 35.53}],
+                       'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'monad_yields': {'min_pool_tvl_usd': 1000000.0,
+                  'monad_pools_total': 226,
+                  'monad_pools_above_min_tvl': 71,
+                  'monad_pools_below_min_tvl': 152,
+                  'data_note': None,
+                  'below_min_tvl_note': None,
+                  'largest_monad_pools_any_tvl': [{'project': 'accountable',
+                                                   'symbol': 'AUSD',
+                                                   'pool_meta': 'Earn ACC Points',
+                                                   'pool_id': '4baffdfd-8015-4713-bad4-10a199b30157',
+                                                   'tvl_usd': 100388420.0,
+                                                   'apy_pct': 6.548,
+                                                   'apy_base_pct': 6.548,
+                                                   'apy_reward_pct': None,
+                                                   'apy_mean_30d_pct': 6.548,
+                                                   'stablecoin': True,
+                                                   'il_risk': 'no'}],
+                  'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= '
+                                  '$1M; largest_monad_pools_any_tvl lists the biggest Monad pools regardless of size.',
+                  'top_pools_by_tvl': [{'project': 'accountable',
+                                        'symbol': 'AUSD',
+                                        'pool_meta': 'Earn ACC Points',
+                                        'pool_id': '4baffdfd-8015-4713-bad4-10a199b30157',
+                                        'tvl_usd': 100388420.0,
+                                        'apy_pct': 6.548,
+                                        'apy_base_pct': 6.548,
+                                        'apy_reward_pct': None,
+                                        'apy_mean_30d_pct': 6.548,
+                                        'stablecoin': True,
+                                        'il_risk': 'no'}],
+                  'top_stablecoin_pools_by_apy': [{'project': 'accountable',
+                                                   'symbol': 'USDC',
+                                                   'pool_meta': None,
+                                                   'pool_id': 'e235668c-05e1-519a-9b24-c22b12152f3b',
+                                                   'tvl_usd': 1199115.0,
+                                                   'apy_pct': 18.862,
+                                                   'apy_base_pct': 18.862,
+                                                   'apy_reward_pct': None,
+                                                   'apy_mean_30d_pct': 33.894,
+                                                   'stablecoin': True,
+                                                   'il_risk': 'no'}],
+                  'tvl_weighted_stablecoin_apy_pct': 4.742,
+                  'best_stablecoin_pool': {'project': 'accountable',
+                                           'symbol': 'USDC',
+                                           'pool_meta': None,
+                                           'pool_id': 'e235668c-05e1-519a-9b24-c22b12152f3b',
+                                           'tvl_usd': 1199115.0,
+                                           'apy_pct': 18.862,
+                                           'apy_base_pct': 18.862,
+                                           'apy_reward_pct': None,
+                                           'apy_mean_30d_pct': 33.894,
+                                           'stablecoin': True,
+                                           'il_risk': 'no'},
+                  'projects': [{'project': 'aave-v3',
+                                'pools_above_min_tvl': 7,
+                                'tvl_usd': 222741527.0,
+                                'best_stable_apy_pct': 5.151}]},
+ 'summary': 'Monad stablecoin supply $472.5M (-0.32% 1d, -6.94% 7d, -22.57% 30d; 7d net flow $-35.3M); USDC dominance '
+            '32.66%, USDT dominance 2.68%, DAI dominance 0.0%, FRAX dominance 0.0%. Featured: USDC $154.3M, USDT '
+            '$12.7M, USDE $100.1M. 71 Monad pools with TVL >= $1M; TVL-weighted stablecoin APY 4.742%; best stablecoin '
+            'pool accountable USDC at 18.862% APY ($1.2M). Unpriced (excluded from USD totals): JPYm 26,301 JPY, CHFm '
+            '24,023 CHF.'}
+
+_MONAD_BR_EXAMPLE: dict = {'as_of': '2026-12-24T13:44:42+00:00',
+ 'chain': 'Monad',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'outflows',
+                   'stablecoin_supply_usd': 472545539.52,
+                   'stablecoin_change_1d_pct': -0.32,
+                   'stablecoin_change_7d_pct': -6.94,
+                   'stablecoin_change_30d_pct': -22.57,
+                   'net_flow_7d_usd': -35260870.43,
+                   'protocol_tvl_weighted_change_7d_pct': 2.2,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'monad_chain': {'monad_tvl_usd': 634190178.74,
+                 'global_tvl_rank': 9,
+                 'chains_ranked': 426,
+                 'all_chains_tvl_usd': 60600832248.15,
+                 'share_of_all_defi_tvl_pct': 1.047,
+                 'chains_ranked_above': [{'chain': 'Arbitrum', 'tvl_usd': 1097098924.36},
+                                         {'chain': 'Robinhood Chain', 'tvl_usd': 993050358.23}],
+                 'chains_ranked_below': [{'chain': 'Polygon', 'tvl_usd': 599025366.94},
+                                         {'chain': 'Arc', 'tvl_usd': 578721790.71}],
+                 'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33186339996.22},
+                                 {'rank': 2, 'chain': 'Base', 'tvl_usd': 4151361403.54},
+                                 {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4108492607.01}],
+                 'chains_with_positive_tvl': 274,
+                 'rank_note': None,
+                 'chain_key_note': 'DefiLlama chain key "Monad"; verified live on DefiLlama /v2/chains, protocols and '
+                                   'stablecoins.'},
+ 'top_protocols': {'leader': 'Aave V3',
+                   'leader_share_pct': 18.27,
+                   'top3_share_pct': 38.68,
+                   'hhi': 881.9,
+                   'hhi_label': 'unconcentrated',
+                   'top5': [{'protocol': 'Aave V3',
+                             'category': 'Lending',
+                             'monad_tvl_usd': 223911714.27,
+                             'share_of_monad_defi_pct': 18.27,
+                             'tvl_change_1d_pct': 2.24,
+                             'tvl_change_7d_pct': 5.96},
+                            {'protocol': 'Euler V2',
+                             'category': 'Lending',
+                             'monad_tvl_usd': 126124735.29,
+                             'share_of_monad_defi_pct': 10.29,
+                             'tvl_change_1d_pct': 0.47,
+                             'tvl_change_7d_pct': 0.43},
+                            {'protocol': 'Curvance',
+                             'category': 'Lending',
+                             'monad_tvl_usd': 124101119.17,
+                             'share_of_monad_defi_pct': 10.13,
+                             'tvl_change_1d_pct': 0.12,
+                             'tvl_change_7d_pct': -3.13}]},
+ 'stablecoins': {'total_monad_stablecoin_supply_usd': 472545539.52,
+                 'total_change_1d_pct': -0.32,
+                 'total_change_7d_pct': -6.94,
+                 'total_change_30d_pct': -22.57,
+                 'net_flow_7d_usd': -35260870.43,
+                 'usdc_dominance_pct': 32.66,
+                 'usdt_dominance_pct': 2.68,
+                 'dai_dominance_pct': 0.0,
+                 'frax_dominance_pct': 0.0,
+                 'featured': {'USDC': 154318481.17, 'USDT': 12685743.58, 'USDE': 100123105.88},
+                 'unpriced_stablecoins': [{'symbol': 'JPYm',
+                                           'name': 'Mento Japanese Yen',
+                                           'peg_type': 'peggedJPY',
+                                           'supply_native': 26301.06,
+                                           'native_unit': 'JPY',
+                                           'price_usd': None,
+                                           'note': 'DefiLlama reports no USD price, so this asset is excluded from USD '
+                                                   'supply totals.'}]},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 4.742,
+                'best_stablecoin_pool': {'project': 'accountable',
+                                         'symbol': 'USDC',
+                                         'pool_meta': None,
+                                         'pool_id': 'e235668c-05e1-519a-9b24-c22b12152f3b',
+                                         'tvl_usd': 1199115.0,
+                                         'apy_pct': 18.862,
+                                         'apy_base_pct': 18.862,
+                                         'apy_reward_pct': None,
+                                         'apy_mean_30d_pct': 33.894,
+                                         'stablecoin': True,
+                                         'il_risk': 'no'},
+                'top_stablecoin_pools_by_apy': [{'project': 'accountable',
+                                                 'symbol': 'USDC',
+                                                 'pool_meta': None,
+                                                 'pool_id': 'e235668c-05e1-519a-9b24-c22b12152f3b',
+                                                 'tvl_usd': 1199115.0,
+                                                 'apy_pct': 18.862,
+                                                 'apy_base_pct': 18.862,
+                                                 'apy_reward_pct': None,
+                                                 'apy_mean_30d_pct': 33.894,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'}],
+                'top_pools_by_tvl': [{'project': 'accountable',
+                                      'symbol': 'AUSD',
+                                      'pool_meta': 'Earn ACC Points',
+                                      'pool_id': '4baffdfd-8015-4713-bad4-10a199b30157',
+                                      'tvl_usd': 100388420.0,
+                                      'apy_pct': 6.548,
+                                      'apy_base_pct': 6.548,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 6.548,
+                                      'stablecoin': True,
+                                      'il_risk': 'no'},
+                                     {'project': 'aave-v3',
+                                      'symbol': 'USDE',
+                                      'pool_meta': None,
+                                      'pool_id': '34f65227-f3f9-5c3f-9182-f6eca85ae729',
+                                      'tvl_usd': 99968287.0,
+                                      'apy_pct': 0.902,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': 0.902,
+                                      'apy_mean_30d_pct': 0.92,
+                                      'stablecoin': True,
+                                      'il_risk': 'no'}],
+                'largest_monad_pools_any_tvl': [{'project': 'accountable',
+                                                 'symbol': 'AUSD',
+                                                 'pool_meta': 'Earn ACC Points',
+                                                 'pool_id': '4baffdfd-8015-4713-bad4-10a199b30157',
+                                                 'tvl_usd': 100388420.0,
+                                                 'apy_pct': 6.548,
+                                                 'apy_base_pct': 6.548,
+                                                 'apy_reward_pct': None,
+                                                 'apy_mean_30d_pct': 6.548,
+                                                 'stablecoin': True,
+                                                 'il_risk': 'no'}]},
+ 'agent_brief': 'Monad holds $634.2M TVL, #9 among 426 chains (1.047% of all DeFi TVL). Monad stablecoin supply is '
+                '$472.5M (-0.32% 1d, -6.94% 7d), signalling outflows; USDC dominance 32.66%, USDT dominance 2.68%, DAI '
+                'dominance 0.0%, FRAX dominance 0.0%. Aave V3 leads Monad DeFi with 18.27% share (top-3 38.68%, HHI '
+                '881.9, unconcentrated). TVL-weighted Monad stablecoin APY is 4.742%, with accountable USDC best at '
+                '18.862% ($1.2M TVL). Informational only; not financial advice.'}
+
+MONAD_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/monad-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Monad ecosystem size and structure: live Monad chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Monad DeFi protocols by Monad TVL (Aave V3, Euler V2, "
+            "Curvance, Valos, Morpho Blue and others) with category, 1d/7d growth and share; protocol concentration "
+            "(HHI + top-3 share) and category breakdown. DefiLlama chain key 'Monad' verified live. "
+            "sources_ok / upstream_errors report upstream status, with stale-cache fallback. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _MONAD_NO_PARAMS,
+        "output_example": _MONAD_TVL_EXAMPLE,
+        "tags": ["monad", "monad-network", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/monad-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Monad stablecoin flows and yields: live Monad stablecoin supply breakdown (USDC, "
+            "USDe, rwaUSDi, M, MUSD, AUSD, USDT and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows "
+            "and USDC/USDT/AUSD dominance; top Monad DeFi yield pools (TVL >= $1M plus largest_monad_pools_any_tvl) by "
+            "TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups, with "
+            "data-quality flags for unpriced or depegged stablecoins. No query parameters required"
+        ),
+        "input": {},
+        "schema": _MONAD_NO_PARAMS,
+        "output_example": _MONAD_YS_EXAMPLE,
+        "tags": ["monad", "monad-network", "stablecoins", "yields", "apy", "usdc"],
+    },
+    "/v1/monad-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Monad ecosystem call: structured agent brief combining the Monad capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply "
+            "and dominance, and top Monad yield pools, with a concise agent_brief paragraph. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _MONAD_NO_PARAMS,
+        "output_example": _MONAD_BR_EXAMPLE,
+        "tags": ["monad", "monad-network", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **AVAX_PRODUCTS, **MONAD_PRODUCTS}
 
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
@@ -779,6 +1217,28 @@ async def v1_avalanche_ecosystem_brief() -> JSONResponse:
     return await _run_avax(avalanche_ecosystem_brief())
 
 
+async def _run_monad(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/monad-tvl-protocols")
+async def v1_monad_tvl_protocols() -> JSONResponse:
+    return await _run_monad(monad_tvl_protocols())
+
+
+@app.get("/v1/monad-yields-stablecoins")
+async def v1_monad_yields_stablecoins() -> JSONResponse:
+    return await _run_monad(monad_yields_stablecoins())
+
+
+@app.get("/v1/monad-ecosystem-brief")
+async def v1_monad_ecosystem_brief() -> JSONResponse:
+    return await _run_monad(monad_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -791,6 +1251,7 @@ async def health() -> dict[str, Any]:
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
         "avalanche_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in AVAX_PRODUCTS.items()},
+        "monad_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in MONAD_PRODUCTS.items()},
     }
 
 
@@ -853,6 +1314,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/utilization-spikes": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/borrow-stress-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
             **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Avalanche Ecosystem Intel]" for path, p in AVAX_PRODUCTS.items()},
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Monad Ecosystem Intel]" for path, p in MONAD_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
