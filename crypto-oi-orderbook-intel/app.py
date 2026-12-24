@@ -13,6 +13,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from beraeco import berachain_ecosystem_brief, berachain_tvl_protocols, berachain_yields_stablecoins
 from scanner import market_microstructure, oi_leaderboard, orderbook_imbalance
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -123,6 +124,453 @@ PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 
+# --- Milestone #38: Berachain Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped) so each Bazaar extension stays under PayAI's
+# discovery size limit; the live paid responses are unchanged and return full lists.
+_BERA_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_BERA_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T09:19:32+00:00',
+ 'chain': 'Berachain',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'berachain_chain': {'berachain_tvl_usd': 19024860.02,
+                     'global_tvl_rank': 49,
+                     'chains_ranked': 426,
+                     'all_chains_tvl_usd': 60258394868.72,
+                     'share_of_all_defi_tvl_pct': 0.032,
+                     'chains_ranked_above': [{'chain': 'BOT Chain', 'tvl_usd': 23038592.57},
+                                             {'chain': 'Katana', 'tvl_usd': 20426335.29}],
+                     'chains_ranked_below': [{'chain': 'Morph', 'tvl_usd': 18659378.02},
+                                             {'chain': 'Unichain', 'tvl_usd': 18386084.24}],
+                     'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33015139539.2},
+                                     {'rank': 2, 'chain': 'Base', 'tvl_usd': 4104852298.03},
+                                     {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4076693048.81},
+                                     {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985001111.08},
+                                     {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3654999272.84}]},
+ 'berachain_defi': {'berachain_defi_protocols_count': 89,
+                    'sum_berachain_defi_protocol_tvl_usd': 42269608.18,
+                    'top_protocols': [{'rank': 1,
+                                       'protocol': 'Kodiak Islands',
+                                       'slug': 'kodiak-islands',
+                                       'category': 'Liquidity Manager',
+                                       'parent_protocol': 'parent#kodiak',
+                                       'berachain_tvl_usd': 10862855.52,
+                                       'share_of_berachain_defi_pct': 25.7,
+                                       'tvl_change_1d_pct': -0.32,
+                                       'tvl_change_7d_pct': 0.44,
+                                       'overlaps_underlying': False},
+                                      {'rank': 2,
+                                       'protocol': 'Kodiak V3',
+                                       'slug': 'kodiak-v3',
+                                       'category': 'Dexs',
+                                       'parent_protocol': 'parent#kodiak',
+                                       'berachain_tvl_usd': 8679174.88,
+                                       'share_of_berachain_defi_pct': 20.53,
+                                       'tvl_change_1d_pct': -1.6,
+                                       'tvl_change_7d_pct': -1.35,
+                                       'overlaps_underlying': False},
+                                      {'rank': 3,
+                                       'protocol': 'Infrared Finance',
+                                       'slug': 'infrared-finance',
+                                       'category': 'Liquid Staking',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 6554974.37,
+                                       'share_of_berachain_defi_pct': 15.51,
+                                       'tvl_change_1d_pct': 2.68,
+                                       'tvl_change_7d_pct': 7.11,
+                                       'overlaps_underlying': False},
+                                      {'rank': 4,
+                                       'protocol': 'BEND',
+                                       'slug': 'bend',
+                                       'category': 'Lending',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 4940579.02,
+                                       'share_of_berachain_defi_pct': 11.69,
+                                       'tvl_change_1d_pct': 0.43,
+                                       'tvl_change_7d_pct': -16.13,
+                                       'overlaps_underlying': False},
+                                      {'rank': 5,
+                                       'protocol': 'Dolomite',
+                                       'slug': 'dolomite',
+                                       'category': 'Lending',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 3490407.27,
+                                       'share_of_berachain_defi_pct': 8.26,
+                                       'tvl_change_1d_pct': 0.33,
+                                       'tvl_change_7d_pct': 3.96,
+                                       'overlaps_underlying': False},
+                                      {'rank': 6,
+                                       'protocol': 'Concrete',
+                                       'slug': 'concrete',
+                                       'category': 'Onchain Capital Allocator',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 1485764.71,
+                                       'share_of_berachain_defi_pct': 3.51,
+                                       'tvl_change_1d_pct': 1.39,
+                                       'tvl_change_7d_pct': 6.73,
+                                       'overlaps_underlying': True},
+                                      {'rank': 7,
+                                       'protocol': 'Noon',
+                                       'slug': 'noon',
+                                       'category': 'Yield',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 1253986.83,
+                                       'share_of_berachain_defi_pct': 2.97,
+                                       'tvl_change_1d_pct': -0.54,
+                                       'tvl_change_7d_pct': -1.39,
+                                       'overlaps_underlying': False},
+                                      {'rank': 8,
+                                       'protocol': 'Berafarm',
+                                       'slug': 'berafarm',
+                                       'category': 'Yield',
+                                       'parent_protocol': None,
+                                       'berachain_tvl_usd': 1008406.98,
+                                       'share_of_berachain_defi_pct': 2.39,
+                                       'tvl_change_1d_pct': 0.26,
+                                       'tvl_change_7d_pct': 0.13,
+                                       'overlaps_underlying': False}],
+                    'concentration': {'hhi': 1562.9,
+                                      'hhi_label': 'moderate',
+                                      'top3_share_pct': 61.74,
+                                      'leader': 'Kodiak Islands',
+                                      'leader_share_pct': 25.7,
+                                      'basis': 'share of summed Berachain TVL across DeFi protocols (excludes '
+                                               'CEX/Bridge categories)'},
+                    'tvl_weighted_change_1d_pct': 0.13,
+                    'tvl_weighted_change_7d_pct': -0.18,
+                    'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                                   'momentum proxy.',
+                    'category_breakdown': [{'category': 'Liquidity Manager',
+                                            'berachain_tvl_usd': 11314798.13,
+                                            'share_pct': 26.77},
+                                           {'category': 'Dexs', 'berachain_tvl_usd': 9568115.88, 'share_pct': 22.64},
+                                           {'category': 'Lending', 'berachain_tvl_usd': 8928807.86, 'share_pct': 21.12},
+                                           {'category': 'Liquid Staking',
+                                            'berachain_tvl_usd': 6857638.29,
+                                            'share_pct': 16.22},
+                                           {'category': 'Yield', 'berachain_tvl_usd': 2933562.7, 'share_pct': 6.94},
+                                           {'category': 'Onchain Capital Allocator',
+                                            'berachain_tvl_usd': 2049452.58,
+                                            'share_pct': 4.85}],
+                    'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'berachain_tvl_usd': 3588745.0},
+                                         {'protocol': 'Orderly Bridge',
+                                          'category': 'Bridge',
+                                          'berachain_tvl_usd': 1414601.87},
+                                         {'protocol': 'Bybit', 'category': 'CEX', 'berachain_tvl_usd': 1187370.94}]},
+ 'summary': 'Berachain chain TVL is $19.0M, rank #49 of 426 chains (0.032% of all-chain DeFi TVL). Top Berachain DeFi '
+            'protocols: Kodiak Islands $10.9M, Kodiak V3 $8.7M, Infrared Finance $6.6M. Top-3 share 61.74%, HHI 1562.9 '
+            '(moderate); TVL-weighted protocol change +0.13% 1d / -0.18% 7d.'}
+
+_BERA_YS_EXAMPLE: dict = {'as_of': '2026-12-24T09:19:32+00:00',
+ 'chain': 'Berachain',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'berachain_stablecoins': {'total_berachain_stablecoin_supply_usd': 26448269.61,
+                           'total_change_1d_pct': 2.82,
+                           'total_change_7d_pct': -0.49,
+                           'total_change_30d_pct': -13.78,
+                           'net_flow_1d_usd': 724659.76,
+                           'net_flow_7d_usd': -131421.0,
+                           'net_flow_30d_usd': -4226805.59,
+                           'usd_pegged_supply_usd': 26448269.61,
+                           'stablecoins_tracked': 13,
+                           'honey_dominance_pct': 15.23,
+                           'usdc_dominance_pct': 14.93,
+                           'usdt_dominance_pct': 20.06,
+                           'dominance_note': "HONEY is DefiLlama's BUSD (Bera USD, gecko honey-3). USDC includes "
+                                             'USDC.e (bridged) if listed separately; USDT includes USDT0 if listed '
+                                             'separately. BYUSD is reported only if DefiLlama tracks it on Berachain.',
+                           'featured': {'HONEY': 4026832.74,
+                                        'USDC': 3947986.11,
+                                        'USDT': 5305453.48,
+                                        'USDE': 9984989.79,
+                                        'USDA': 2693684.3,
+                                        'NECT': 191949.81,
+                                        'RUSD': 152212.14,
+                                        'PYUSD': 132123.97,
+                                        'MEAD': 12874.37,
+                                        'FRXUSD': 22.95},
+                           'top_stablecoins': [{'symbol': 'USDe',
+                                                'name': 'Ethena USDe',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.9997789919999999,
+                                                'supply_usd': 9984989.79,
+                                                'share_pct': 37.75,
+                                                'change_1d_pct': 10.79,
+                                                'change_7d_pct': 6.91,
+                                                'change_30d_pct': -11.43},
+                                               {'symbol': 'USDT',
+                                                'name': 'Tether',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.9989,
+                                                'supply_usd': 5305453.48,
+                                                'share_pct': 20.06,
+                                                'change_1d_pct': -2.62,
+                                                'change_7d_pct': -7.59,
+                                                'change_30d_pct': -15.13},
+                                               {'symbol': 'HONEY',
+                                                'name': 'Honey (Berachain HONEY)',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 1.0000989155549698,
+                                                'supply_usd': 4026832.74,
+                                                'share_pct': 15.23,
+                                                'change_1d_pct': -1.28,
+                                                'change_7d_pct': -3.57,
+                                                'change_30d_pct': -26.6},
+                                               {'symbol': 'USDC',
+                                                'name': 'USD Coin',
+                                                'peg_type': 'peggedUSD',
+                                                'price_usd': 0.9998589024,
+                                                'supply_usd': 3947986.11,
+                                                'share_pct': 14.93,
+                                                'change_1d_pct': -1.31,
+                                                'change_7d_pct': -4.65,
+                                                'change_30d_pct': -11.82}],
+                           'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'berachain_yields': {'min_pool_tvl_usd': 1000000.0,
+                      'berachain_pools_total': 24,
+                      'berachain_pools_above_min_tvl': 7,
+                      'top_pools_by_tvl': [{'project': 'concrete',
+                                            'symbol': 'CTWBTC',
+                                            'pool_meta': 'Concrete-WBTC-Vault',
+                                            'pool_id': '26cd1dcf-2e42-4a3f-b2fe-ef891f90a89d',
+                                            'tvl_usd': 13791258.0,
+                                            'apy_pct': 0.0,
+                                            'apy_base_pct': 0.0,
+                                            'apy_reward_pct': None,
+                                            'apy_mean_30d_pct': 0.0,
+                                            'stablecoin': False,
+                                            'il_risk': 'no'},
+                                           {'project': 'concrete',
+                                            'symbol': 'CTUSDE',
+                                            'pool_meta': 'Concrete-USDe-Vault',
+                                            'pool_id': '622d3daa-fd45-4ab5-8420-f1fc64a00ccf',
+                                            'tvl_usd': 13438040.0,
+                                            'apy_pct': 0.0,
+                                            'apy_base_pct': 0.0,
+                                            'apy_reward_pct': None,
+                                            'apy_mean_30d_pct': 0.0,
+                                            'stablecoin': True,
+                                            'il_risk': 'no'},
+                                           {'project': 'dolomite',
+                                            'symbol': 'STBTC',
+                                            'pool_meta': None,
+                                            'pool_id': '074af96b-f8ad-4295-b5f6-779f3a077d2f',
+                                            'tvl_usd': 11748472.0,
+                                            'apy_pct': 0.0,
+                                            'apy_base_pct': 0.0,
+                                            'apy_reward_pct': None,
+                                            'apy_mean_30d_pct': 0.0,
+                                            'stablecoin': False,
+                                            'il_risk': 'no'},
+                                           {'project': 'concrete',
+                                            'symbol': 'CTBERALBTC',
+                                            'pool_meta': 'Concrete-BeraLBTC-Vault',
+                                            'pool_id': 'bbc19089-a03d-4b2d-a6dc-83374fecedaa',
+                                            'tvl_usd': 5071150.0,
+                                            'apy_pct': 0.0,
+                                            'apy_base_pct': 0.0,
+                                            'apy_reward_pct': None,
+                                            'apy_mean_30d_pct': 0.0,
+                                            'stablecoin': False,
+                                            'il_risk': 'no'}],
+                      'top_stablecoin_pools_by_apy': [],
+                      'tvl_weighted_stablecoin_apy_pct': None,
+                      'best_stablecoin_pool': None,
+                      'projects': [{'project': 'concrete',
+                                    'pools_above_min_tvl': 4,
+                                    'tvl_usd': 34135345.0,
+                                    'best_stable_apy_pct': None},
+                                   {'project': 'dolomite',
+                                    'pools_above_min_tvl': 2,
+                                    'tvl_usd': 13484436.0,
+                                    'best_stable_apy_pct': None},
+                                   {'project': 'infrared-finance',
+                                    'pools_above_min_tvl': 1,
+                                    'tvl_usd': 4740972.0,
+                                    'best_stable_apy_pct': None}]},
+ 'summary': 'Berachain stablecoin supply $26.4M (+2.82% 1d, -0.49% 7d, -13.78% 30d; 7d net flow $-131.4k); HONEY '
+            'dominance 15.23%, USDC dominance 14.93%, USDT dominance 20.06%. Featured: HONEY $4.0M, USDC $3.9M, USDT '
+            '$5.3M, USDE $10.0M, USDA $2.7M, NECT $191.9k, RUSD $152.2k, PYUSD $132.1k, MEAD $12.9k, FRXUSD $22.95. 7 '
+            'Berachain pools with TVL >= $1M; TVL-weighted stablecoin APY n/a.'}
+
+_BERA_BR_EXAMPLE: dict = {'as_of': '2026-12-24T09:19:32+00:00',
+ 'chain': 'Berachain',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 26448269.61,
+                   'stablecoin_change_1d_pct': 2.82,
+                   'stablecoin_change_7d_pct': -0.49,
+                   'stablecoin_change_30d_pct': -13.78,
+                   'net_flow_7d_usd': -131421.0,
+                   'protocol_tvl_weighted_change_7d_pct': -0.18,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'berachain_chain': {'berachain_tvl_usd': 19024860.02,
+                     'global_tvl_rank': 49,
+                     'chains_ranked': 426,
+                     'all_chains_tvl_usd': 60258394868.72,
+                     'share_of_all_defi_tvl_pct': 0.032,
+                     'chains_ranked_above': [{'chain': 'BOT Chain', 'tvl_usd': 23038592.57},
+                                             {'chain': 'Katana', 'tvl_usd': 20426335.29}],
+                     'chains_ranked_below': [{'chain': 'Morph', 'tvl_usd': 18659378.02},
+                                             {'chain': 'Unichain', 'tvl_usd': 18386084.24}],
+                     'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33015139539.2},
+                                     {'rank': 2, 'chain': 'Base', 'tvl_usd': 4104852298.03},
+                                     {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4076693048.81},
+                                     {'rank': 4, 'chain': 'Tron', 'tvl_usd': 3985001111.08},
+                                     {'rank': 5, 'chain': 'BSC', 'tvl_usd': 3654999272.84}]},
+ 'top_protocols': {'leader': 'Kodiak Islands',
+                   'leader_share_pct': 25.7,
+                   'top3_share_pct': 61.74,
+                   'hhi': 1562.9,
+                   'hhi_label': 'moderate',
+                   'top5': [{'protocol': 'Kodiak Islands',
+                             'category': 'Liquidity Manager',
+                             'berachain_tvl_usd': 10862855.52,
+                             'share_of_berachain_defi_pct': 25.7,
+                             'tvl_change_1d_pct': -0.32,
+                             'tvl_change_7d_pct': 0.44},
+                            {'protocol': 'Kodiak V3',
+                             'category': 'Dexs',
+                             'berachain_tvl_usd': 8679174.88,
+                             'share_of_berachain_defi_pct': 20.53,
+                             'tvl_change_1d_pct': -1.6,
+                             'tvl_change_7d_pct': -1.35},
+                            {'protocol': 'Infrared Finance',
+                             'category': 'Liquid Staking',
+                             'berachain_tvl_usd': 6554974.37,
+                             'share_of_berachain_defi_pct': 15.51,
+                             'tvl_change_1d_pct': 2.68,
+                             'tvl_change_7d_pct': 7.11},
+                            {'protocol': 'BEND',
+                             'category': 'Lending',
+                             'berachain_tvl_usd': 4940579.02,
+                             'share_of_berachain_defi_pct': 11.69,
+                             'tvl_change_1d_pct': 0.43,
+                             'tvl_change_7d_pct': -16.13},
+                            {'protocol': 'Dolomite',
+                             'category': 'Lending',
+                             'berachain_tvl_usd': 3490407.27,
+                             'share_of_berachain_defi_pct': 8.26,
+                             'tvl_change_1d_pct': 0.33,
+                             'tvl_change_7d_pct': 3.96}]},
+ 'stablecoins': {'total_berachain_stablecoin_supply_usd': 26448269.61,
+                 'total_change_1d_pct': 2.82,
+                 'total_change_7d_pct': -0.49,
+                 'total_change_30d_pct': -13.78,
+                 'net_flow_7d_usd': -131421.0,
+                 'honey_dominance_pct': 15.23,
+                 'usdc_dominance_pct': 14.93,
+                 'usdt_dominance_pct': 20.06,
+                 'featured': {'HONEY': 4026832.74,
+                              'USDC': 3947986.11,
+                              'USDT': 5305453.48,
+                              'USDE': 9984989.79,
+                              'USDA': 2693684.3,
+                              'NECT': 191949.81,
+                              'RUSD': 152212.14,
+                              'PYUSD': 132123.97,
+                              'MEAD': 12874.37,
+                              'FRXUSD': 22.95}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [{'project': 'concrete',
+                                      'symbol': 'CTWBTC',
+                                      'pool_meta': 'Concrete-WBTC-Vault',
+                                      'pool_id': '26cd1dcf-2e42-4a3f-b2fe-ef891f90a89d',
+                                      'tvl_usd': 13791258.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'concrete',
+                                      'symbol': 'CTUSDE',
+                                      'pool_meta': 'Concrete-USDe-Vault',
+                                      'pool_id': '622d3daa-fd45-4ab5-8420-f1fc64a00ccf',
+                                      'tvl_usd': 13438040.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': True,
+                                      'il_risk': 'no'},
+                                     {'project': 'dolomite',
+                                      'symbol': 'STBTC',
+                                      'pool_meta': None,
+                                      'pool_id': '074af96b-f8ad-4295-b5f6-779f3a077d2f',
+                                      'tvl_usd': 11748472.0,
+                                      'apy_pct': 0.0,
+                                      'apy_base_pct': 0.0,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.0,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}]},
+ 'agent_brief': 'Berachain holds $19.0M TVL, #49 among 426 chains (0.032% of all DeFi TVL). Berachain stablecoin '
+                'supply is $26.4M (+2.82% 1d, -0.49% 7d), signalling neutral; HONEY dominance 15.23%, USDC dominance '
+                '14.93%, USDT dominance 20.06%. Kodiak Islands leads Berachain DeFi with 25.7% share (top-3 61.74%, '
+                'HHI 1562.9, moderate). No Berachain stablecoin pools with TVL >= $1M and positive APY are currently '
+                'listed. Informational only; not financial advice.'}
+
+
+BERA_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/berachain-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Berachain ecosystem size and structure: live Berachain chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Berachain DeFi protocols by Berachain TVL (Kodiak Islands, "
+            "Kodiak V3, Infrared Finance, BEND, Dolomite, Concrete and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _BERA_NO_PARAMS,
+        "output_example": _BERA_TVL_EXAMPLE,
+        "tags": ["berachain", "tvl", "defi", "protocols", "concentration"],
+    },
+    "/v1/berachain-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Berachain stablecoin flows and yields: live Berachain stablecoin supply breakdown (HONEY, "
+            "USDC, USDT, USDe, USDA and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and HONEY/USDC/USDT "
+            "dominance; top Berachain DeFi yield pools (Concrete, Dolomite, Infrared, Kodiak, BEX, Bend, Beraborrow and others, "
+            "TVL >= $1M) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _BERA_NO_PARAMS,
+        "output_example": _BERA_YS_EXAMPLE,
+        "tags": ["berachain", "stablecoins", "yields", "flows"],
+    },
+    "/v1/berachain-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Berachain ecosystem call: structured agent brief combining the Berachain capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "HONEY/USDC/USDT dominance, and top Berachain yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _BERA_NO_PARAMS,
+        "output_example": _BERA_BR_EXAMPLE,
+        "tags": ["berachain", "ecosystem", "brief", "agent"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **BERA_PRODUCTS}
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the request's own base URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -152,7 +600,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -208,6 +656,28 @@ async def v1_market_microstructure(
     return await _run(market_microstructure(symbol=symbol))
 
 
+async def _run_bera(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/berachain-tvl-protocols")
+async def v1_berachain_tvl_protocols() -> JSONResponse:
+    return await _run_bera(berachain_tvl_protocols())
+
+
+@app.get("/v1/berachain-yields-stablecoins")
+async def v1_berachain_yields_stablecoins() -> JSONResponse:
+    return await _run_bera(berachain_yields_stablecoins())
+
+
+@app.get("/v1/berachain-ecosystem-brief")
+async def v1_berachain_ecosystem_brief() -> JSONResponse:
+    return await _run_bera(berachain_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -219,6 +689,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "berachain_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in BERA_PRODUCTS.items()},
     }
 
 
@@ -245,7 +716,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": (f"{base}{path}?" + "&".join(f"{k}={v}" for k, v in p["input"].items())) if p["input"] else f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -253,7 +724,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -280,6 +751,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/oi-leaderboard?symbols=BTC,ETH&limit=25": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/orderbook-imbalance?symbol=BTC": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/market-microstructure?symbol=BTC": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Berachain Ecosystem Intel]" for path, p in BERA_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
