@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
 from scanner import fdv_overhang_screener, unlock_shock_brief, upcoming_unlocks
+from seieco import sei_ecosystem_brief, sei_tvl_protocols, sei_yields_stablecoins
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
 from x402.http.middleware.fastapi import PaymentMiddlewareASGI
@@ -179,6 +180,413 @@ PRODUCTS: dict[str, dict[str, Any]] = {
     },
 }
 
+# --- Milestone #43: Sei Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped, featured stablecoins as supply USD) so each Bazaar
+# extension stays under PayAI's discovery size limit; the live paid responses are unchanged and return full lists.
+_SEI_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_SEI_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T10:11:00+00:00',
+ 'chain': 'Sei',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'sei_chain': {'sei_tvl_usd': 14699306.42,
+               'global_tvl_rank': 55,
+               'chains_ranked': 426,
+               'all_chains_tvl_usd': 60424160919.22,
+               'share_of_all_defi_tvl_pct': 0.024,
+               'chains_ranked_above': [{'chain': 'Elysium', 'tvl_usd': 16044724.48},
+                                       {'chain': 'Linea', 'tvl_usd': 15493174.68}],
+               'chains_ranked_below': [{'chain': 'Canton', 'tvl_usd': 14563237.1},
+                                       {'chain': 'Fraxtal', 'tvl_usd': 14235221.78}],
+               'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                               {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                               {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77}]},
+ 'sei_defi': {'sei_defi_protocols_count': 54,
+              'sum_sei_defi_protocol_tvl_usd': 35638105.41,
+              'top_protocols': [{'rank': 1,
+                                 'protocol': 'KAIO',
+                                 'slug': 'kaio',
+                                 'category': 'RWA',
+                                 'parent_protocol': None,
+                                 'sei_tvl_usd': 14679588.44,
+                                 'share_of_sei_defi_pct': 41.19,
+                                 'tvl_change_1d_pct': 0.0,
+                                 'tvl_change_7d_pct': 0.0,
+                                 'overlaps_underlying': False},
+                                {'rank': 2,
+                                 'protocol': 'Saphyre V3',
+                                 'slug': 'saphyre-v3',
+                                 'category': 'Dexs',
+                                 'parent_protocol': 'parent#dragon-swap',
+                                 'sei_tvl_usd': 8581703.17,
+                                 'share_of_sei_defi_pct': 24.08,
+                                 'tvl_change_1d_pct': 1.03,
+                                 'tvl_change_7d_pct': 2.75,
+                                 'overlaps_underlying': False},
+                                {'rank': 3,
+                                 'protocol': 'Zoo Finance',
+                                 'slug': 'zoo-finance',
+                                 'category': 'Yield',
+                                 'parent_protocol': None,
+                                 'sei_tvl_usd': 3200981.65,
+                                 'share_of_sei_defi_pct': 8.98,
+                                 'tvl_change_1d_pct': 0.66,
+                                 'tvl_change_7d_pct': 7.37,
+                                 'overlaps_underlying': False}],
+              'concentration': {'hhi': 2525.3,
+                                'hhi_label': 'highly_concentrated',
+                                'top3_share_pct': 74.25,
+                                'leader': 'KAIO',
+                                'leader_share_pct': 41.19,
+                                'basis': 'share of summed Sei TVL across DeFi protocols (excludes CEX/Bridge '
+                                         'categories)'},
+              'tvl_weighted_change_1d_pct': 0.68,
+              'tvl_weighted_change_7d_pct': 1.88,
+              'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                             'momentum proxy.',
+              'category_breakdown': [{'category': 'RWA', 'sei_tvl_usd': 14686538.7, 'share_pct': 41.21},
+                                     {'category': 'Dexs', 'sei_tvl_usd': 9388945.87, 'share_pct': 26.35},
+                                     {'category': 'Lending', 'sei_tvl_usd': 5226939.07, 'share_pct': 14.67}],
+              'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'sei_tvl_usd': 40271459.99},
+                                   {'protocol': 'Bitget', 'category': 'CEX', 'sei_tvl_usd': 1791174.9},
+                                   {'protocol': 'LayerZero V2', 'category': 'Bridge', 'sei_tvl_usd': 1365576.12}]},
+ 'summary': 'Sei chain TVL is $14.7M, rank #55 of 426 chains (0.024% of all-chain DeFi TVL). Top Sei DeFi protocols: '
+            'KAIO $14.7M, Saphyre V3 $8.6M, Zoo Finance $3.2M. Top-3 share 74.25%, HHI 2525.3 (highly_concentrated); '
+            'TVL-weighted protocol change +0.68% 1d / +1.88% 7d.'}
+
+_SEI_YS_EXAMPLE: dict = {'as_of': '2026-12-24T10:11:00+00:00',
+ 'chain': 'Sei',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'sei_stablecoins': {'total_sei_stablecoin_supply_usd': 37596914.38,
+                     'total_change_1d_pct': 0.03,
+                     'total_change_7d_pct': -0.69,
+                     'total_change_30d_pct': -13.73,
+                     'net_flow_1d_usd': 12972.59,
+                     'net_flow_7d_usd': -261425.75,
+                     'net_flow_30d_usd': -5982838.64,
+                     'usd_pegged_supply_usd': 37596914.38,
+                     'stablecoins_tracked': 10,
+                     'usde_dominance_pct': 0.0,
+                     'usdc_dominance_pct': 89.64,
+                     'usdt_dominance_pct': 4.17,
+                     'dominance_note': 'Shares of total Sei stablecoin supply (USD value, incl. non-USD pegs). USDC '
+                                       'includes USDC.e (bridged) if listed separately; USDT includes USDT0 if listed '
+                                       "separately; USDe dominance is USDe's share of Sei stablecoin supply.",
+                     'featured': {'USDC': 33702557.23,
+                                  'USDT': 1567471.48,
+                                  'FRXUSD': 8630.7,
+                                  'PYUSD': 127213.81,
+                                  'RUSD': 0.0},
+                     'top_stablecoins': [{'symbol': 'USDC',
+                                          'name': 'USD Coin',
+                                          'peg_type': 'peggedUSD',
+                                          'price_usd': 0.9998240325,
+                                          'supply_usd': 33702557.23,
+                                          'share_pct': 89.64,
+                                          'change_1d_pct': 0.0,
+                                          'change_7d_pct': -0.61,
+                                          'change_30d_pct': -8.38},
+                                         {'symbol': 'syUSD',
+                                          'name': 'Synnax Stablecoin',
+                                          'peg_type': 'peggedUSD',
+                                          'price_usd': None,
+                                          'supply_usd': 2150642.29,
+                                          'share_pct': 5.72,
+                                          'change_1d_pct': 0.0,
+                                          'change_7d_pct': -2.0,
+                                          'change_30d_pct': -40.09},
+                                         {'symbol': 'USDT',
+                                          'name': 'Tether',
+                                          'peg_type': 'peggedUSD',
+                                          'price_usd': 0.99894,
+                                          'supply_usd': 1567471.48,
+                                          'share_pct': 4.17,
+                                          'change_1d_pct': 0.73,
+                                          'change_7d_pct': -0.7,
+                                          'change_30d_pct': 1.32}],
+                     'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'sei_yields': {'min_pool_tvl_usd': 1000000.0,
+                'sei_pools_total': 8,
+                'sei_pools_above_min_tvl': 3,
+                'sei_pools_below_min_tvl': 3,
+                'largest_sei_pools_any_tvl': [{'project': 'ondo-yield-assets',
+                                               'symbol': 'USDY',
+                                               'pool_meta': 'US Dollar Yield',
+                                               'pool_id': '1f8a60c7-e307-42cd-844c-18dec84f5137',
+                                               'tvl_usd': 261333956.0,
+                                               'apy_pct': 3.83,
+                                               'apy_base_pct': 3.83,
+                                               'apy_reward_pct': None,
+                                               'apy_mean_30d_pct': 3.781,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'},
+                                              {'project': 'apollo-diversified-credit-securitize-fund',
+                                               'symbol': 'ACRED',
+                                               'pool_meta': None,
+                                               'pool_id': '0dad484d-368d-4213-a9a1-0a065e0f7701',
+                                               'tvl_usd': 15671996.0,
+                                               'apy_pct': 1.733,
+                                               'apy_base_pct': 1.733,
+                                               'apy_reward_pct': None,
+                                               'apy_mean_30d_pct': 0.678,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'},
+                                              {'project': 'takara-lend',
+                                               'symbol': 'SPSEI',
+                                               'pool_meta': None,
+                                               'pool_id': 'e1874db0-b8b4-4a8e-b338-029b1b70efc7',
+                                               'tvl_usd': 1876229.0,
+                                               'apy_pct': 0.001,
+                                               'apy_base_pct': 0.001,
+                                               'apy_reward_pct': 0.0,
+                                               'apy_mean_30d_pct': 0.001,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'}],
+                'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= $1M; '
+                                'largest_sei_pools_any_tvl lists the biggest Sei pools regardless of size.',
+                'top_pools_by_tvl': [{'project': 'ondo-yield-assets',
+                                      'symbol': 'USDY',
+                                      'pool_meta': 'US Dollar Yield',
+                                      'pool_id': '1f8a60c7-e307-42cd-844c-18dec84f5137',
+                                      'tvl_usd': 261333956.0,
+                                      'apy_pct': 3.83,
+                                      'apy_base_pct': 3.83,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 3.781,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'apollo-diversified-credit-securitize-fund',
+                                      'symbol': 'ACRED',
+                                      'pool_meta': None,
+                                      'pool_id': '0dad484d-368d-4213-a9a1-0a065e0f7701',
+                                      'tvl_usd': 15671996.0,
+                                      'apy_pct': 1.733,
+                                      'apy_base_pct': 1.733,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.678,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'takara-lend',
+                                      'symbol': 'SPSEI',
+                                      'pool_meta': None,
+                                      'pool_id': 'e1874db0-b8b4-4a8e-b338-029b1b70efc7',
+                                      'tvl_usd': 1876229.0,
+                                      'apy_pct': 0.001,
+                                      'apy_base_pct': 0.001,
+                                      'apy_reward_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.001,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}],
+                'top_stablecoin_pools_by_apy': [],
+                'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'projects': [{'project': 'ondo-yield-assets',
+                              'pools_above_min_tvl': 1,
+                              'tvl_usd': 261333956.0,
+                              'best_stable_apy_pct': None},
+                             {'project': 'apollo-diversified-credit-securitize-fund',
+                              'pools_above_min_tvl': 1,
+                              'tvl_usd': 15671996.0,
+                              'best_stable_apy_pct': None},
+                             {'project': 'takara-lend',
+                              'pools_above_min_tvl': 1,
+                              'tvl_usd': 1876229.0,
+                              'best_stable_apy_pct': None}]},
+ 'summary': 'Sei stablecoin supply $37.6M (+0.03% 1d, -0.69% 7d, -13.73% 30d; 7d net flow $-261.4k); USDe dominance '
+            '0.0%, USDC dominance 89.64%, USDT dominance 4.17%. Featured: USDC $33.7M, USDT $1.6M, FRXUSD $8.6k, PYUSD '
+            '$127.2k, RUSD $0. 3 Sei pools with TVL >= $1M; TVL-weighted stablecoin APY n/a.'}
+
+_SEI_BR_EXAMPLE: dict = {'as_of': '2026-12-24T10:11:00+00:00',
+ 'chain': 'Sei',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 37596914.38,
+                   'stablecoin_change_1d_pct': 0.03,
+                   'stablecoin_change_7d_pct': -0.69,
+                   'stablecoin_change_30d_pct': -13.73,
+                   'net_flow_7d_usd': -261425.75,
+                   'protocol_tvl_weighted_change_7d_pct': 1.88,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'sei_chain': {'sei_tvl_usd': 14699306.42,
+               'global_tvl_rank': 55,
+               'chains_ranked': 426,
+               'all_chains_tvl_usd': 60424160919.22,
+               'share_of_all_defi_tvl_pct': 0.024,
+               'chains_ranked_above': [{'chain': 'Elysium', 'tvl_usd': 16044724.48},
+                                       {'chain': 'Linea', 'tvl_usd': 15493174.68}],
+               'chains_ranked_below': [{'chain': 'Canton', 'tvl_usd': 14563237.1},
+                                       {'chain': 'Fraxtal', 'tvl_usd': 14235221.78}],
+               'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33116479063.91},
+                               {'rank': 2, 'chain': 'Base', 'tvl_usd': 4103053730.37},
+                               {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4085038077.77}]},
+ 'top_protocols': {'leader': 'KAIO',
+                   'leader_share_pct': 41.19,
+                   'top3_share_pct': 74.25,
+                   'hhi': 2525.3,
+                   'hhi_label': 'highly_concentrated',
+                   'top5': [{'protocol': 'KAIO',
+                             'category': 'RWA',
+                             'sei_tvl_usd': 14679588.44,
+                             'share_of_sei_defi_pct': 41.19,
+                             'tvl_change_1d_pct': 0.0,
+                             'tvl_change_7d_pct': 0.0},
+                            {'protocol': 'Saphyre V3',
+                             'category': 'Dexs',
+                             'sei_tvl_usd': 8581703.17,
+                             'share_of_sei_defi_pct': 24.08,
+                             'tvl_change_1d_pct': 1.03,
+                             'tvl_change_7d_pct': 2.75},
+                            {'protocol': 'Zoo Finance',
+                             'category': 'Yield',
+                             'sei_tvl_usd': 3200981.65,
+                             'share_of_sei_defi_pct': 8.98,
+                             'tvl_change_1d_pct': 0.66,
+                             'tvl_change_7d_pct': 7.37}]},
+ 'stablecoins': {'total_sei_stablecoin_supply_usd': 37596914.38,
+                 'total_change_1d_pct': 0.03,
+                 'total_change_7d_pct': -0.69,
+                 'total_change_30d_pct': -13.73,
+                 'net_flow_7d_usd': -261425.75,
+                 'usde_dominance_pct': 0.0,
+                 'usdc_dominance_pct': 89.64,
+                 'usdt_dominance_pct': 4.17,
+                 'featured': {'USDC': 33702557.23,
+                              'USDT': 1567471.48,
+                              'FRXUSD': 8630.7,
+                              'PYUSD': 127213.81,
+                              'RUSD': 0.0}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': None,
+                'best_stablecoin_pool': None,
+                'top_stablecoin_pools_by_apy': [],
+                'top_pools_by_tvl': [{'project': 'ondo-yield-assets',
+                                      'symbol': 'USDY',
+                                      'pool_meta': 'US Dollar Yield',
+                                      'pool_id': '1f8a60c7-e307-42cd-844c-18dec84f5137',
+                                      'tvl_usd': 261333956.0,
+                                      'apy_pct': 3.83,
+                                      'apy_base_pct': 3.83,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 3.781,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'apollo-diversified-credit-securitize-fund',
+                                      'symbol': 'ACRED',
+                                      'pool_meta': None,
+                                      'pool_id': '0dad484d-368d-4213-a9a1-0a065e0f7701',
+                                      'tvl_usd': 15671996.0,
+                                      'apy_pct': 1.733,
+                                      'apy_base_pct': 1.733,
+                                      'apy_reward_pct': None,
+                                      'apy_mean_30d_pct': 0.678,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'},
+                                     {'project': 'takara-lend',
+                                      'symbol': 'SPSEI',
+                                      'pool_meta': None,
+                                      'pool_id': 'e1874db0-b8b4-4a8e-b338-029b1b70efc7',
+                                      'tvl_usd': 1876229.0,
+                                      'apy_pct': 0.001,
+                                      'apy_base_pct': 0.001,
+                                      'apy_reward_pct': 0.0,
+                                      'apy_mean_30d_pct': 0.001,
+                                      'stablecoin': False,
+                                      'il_risk': 'no'}],
+                'largest_sei_pools_any_tvl': [{'project': 'ondo-yield-assets',
+                                               'symbol': 'USDY',
+                                               'pool_meta': 'US Dollar Yield',
+                                               'pool_id': '1f8a60c7-e307-42cd-844c-18dec84f5137',
+                                               'tvl_usd': 261333956.0,
+                                               'apy_pct': 3.83,
+                                               'apy_base_pct': 3.83,
+                                               'apy_reward_pct': None,
+                                               'apy_mean_30d_pct': 3.781,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'},
+                                              {'project': 'apollo-diversified-credit-securitize-fund',
+                                               'symbol': 'ACRED',
+                                               'pool_meta': None,
+                                               'pool_id': '0dad484d-368d-4213-a9a1-0a065e0f7701',
+                                               'tvl_usd': 15671996.0,
+                                               'apy_pct': 1.733,
+                                               'apy_base_pct': 1.733,
+                                               'apy_reward_pct': None,
+                                               'apy_mean_30d_pct': 0.678,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'},
+                                              {'project': 'takara-lend',
+                                               'symbol': 'SPSEI',
+                                               'pool_meta': None,
+                                               'pool_id': 'e1874db0-b8b4-4a8e-b338-029b1b70efc7',
+                                               'tvl_usd': 1876229.0,
+                                               'apy_pct': 0.001,
+                                               'apy_base_pct': 0.001,
+                                               'apy_reward_pct': 0.0,
+                                               'apy_mean_30d_pct': 0.001,
+                                               'stablecoin': False,
+                                               'il_risk': 'no'}]},
+ 'agent_brief': 'Sei holds $14.7M TVL, #55 among 426 chains (0.024% of all DeFi TVL). Sei stablecoin supply is $37.6M '
+                '(+0.03% 1d, -0.69% 7d), signalling neutral; USDe dominance 0.0%, USDC dominance 89.64%, USDT '
+                'dominance 4.17%. KAIO leads Sei DeFi with 41.19% share (top-3 74.25%, HHI 2525.3, '
+                'highly_concentrated). No Sei stablecoin pools with TVL >= $1M and positive APY are currently listed. '
+                'Informational only; not financial advice.'}
+
+SEI_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/sei-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Sei ecosystem size and structure: live Sei chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Sei DeFi protocols by Sei TVL (KAIO, Saphyre V3, "
+            "Zoo Finance, YeiLend, Splashing Stake and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _SEI_NO_PARAMS,
+        "output_example": _SEI_TVL_EXAMPLE,
+        "tags": ["sei", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/sei-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Sei stablecoin flows and yields: live Sei stablecoin supply breakdown (USDC, "
+            "USDT, syUSD, PYUSD and others) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and USDC/USDT "
+            "dominance; top Sei DeFi yield pools (Ondo USDY, Apollo ACRED, Takara Lend and others; "
+            "TVL >= $1M plus the largest Sei pools of any size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _SEI_NO_PARAMS,
+        "output_example": _SEI_YS_EXAMPLE,
+        "tags": ["sei", "stablecoins", "yields", "apy"],
+    },
+    "/v1/sei-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Sei ecosystem call: structured agent brief combining the Sei capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDC/USDT dominance, and top Sei yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _SEI_NO_PARAMS,
+        "output_example": _SEI_BR_EXAMPLE,
+        "tags": ["sei", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **SEI_PRODUCTS}
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -206,7 +614,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -268,6 +676,28 @@ async def v1_unlock_shock_brief(
 
 
 
+async def _run_sei(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/sei-tvl-protocols")
+async def v1_sei_tvl_protocols() -> JSONResponse:
+    return await _run_sei(sei_tvl_protocols())
+
+
+@app.get("/v1/sei-yields-stablecoins")
+async def v1_sei_yields_stablecoins() -> JSONResponse:
+    return await _run_sei(sei_yields_stablecoins())
+
+
+@app.get("/v1/sei-ecosystem-brief")
+async def v1_sei_ecosystem_brief() -> JSONResponse:
+    return await _run_sei(sei_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -279,6 +709,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "sei_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in SEI_PRODUCTS.items()},
     }
 
 
@@ -305,7 +736,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -313,7 +744,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -340,6 +771,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/upcoming-unlocks": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/fdv-overhang-screener": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/unlock-shock-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Sei Ecosystem Intel]" for path, p in SEI_PRODUCTS.items()},
         },
         "discovery": f"{base}/.well-known/x402",
     }
