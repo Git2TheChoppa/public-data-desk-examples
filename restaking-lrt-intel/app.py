@@ -14,6 +14,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from celoeco import celo_ecosystem_brief, celo_tvl_protocols, celo_yields_stablecoins
 from restaking import lrt_pegs_yields, restaking_risk_brief, restaking_tvl_share
 from x402.extensions.bazaar import OutputConfig, bazaar_resource_server_extension, declare_discovery_extension
 from x402.http import FacilitatorConfig, HTTPFacilitatorClient, PaymentOption
@@ -601,6 +602,409 @@ PRODUCTS: dict[str, dict[str, Any]] = {
 }
 
 
+# --- Milestone #45: Celo Ecosystem TVL, Stablecoin Flows & Yield Intel (mounted on this service) ---
+# Discovery examples below are trimmed snapshots (lists capped, featured stablecoins as supply USD, pool rows slimmed)
+# so each Bazaar extension stays under PayAI's discovery size limit; the live paid responses are unchanged and return full lists.
+_CELO_NO_PARAMS = {"properties": {}, "description": "No query parameters required"}
+
+_CELO_TVL_EXAMPLE: dict = {'as_of': '2026-12-24T10:28:33+00:00',
+ 'chain': 'Celo',
+ 'sources_ok': ['chains', 'protocols'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'celo_chain': {'celo_tvl_usd': 11002979.66,
+                'global_tvl_rank': 61,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60540401154.04,
+                'share_of_all_defi_tvl_pct': 0.018,
+                'chains_ranked_above': [{'chain': 'Strato Chain', 'tvl_usd': 12817399.3},
+                                        {'chain': 'Injective', 'tvl_usd': 12442274.07}],
+                'chains_ranked_below': [{'chain': 'Immutable zkEVM', 'tvl_usd': 10705998.8},
+                                        {'chain': 'MultiversX', 'tvl_usd': 9995451.05}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33187380988.56},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4130404226.48},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4091521061.37}]},
+ 'celo_defi': {'celo_defi_protocols_count': 44,
+               'sum_celo_defi_protocol_tvl_usd': 12950005.88,
+               'top_protocols': [{'rank': 1,
+                                  'protocol': 'Uniswap V3',
+                                  'slug': 'uniswap-v3',
+                                  'category': 'Dexs',
+                                  'parent_protocol': 'parent#uniswap',
+                                  'celo_tvl_usd': 3145012.21,
+                                  'share_of_celo_defi_pct': 24.29,
+                                  'tvl_change_1d_pct': 0.74,
+                                  'tvl_change_7d_pct': 7.17,
+                                  'overlaps_underlying': False},
+                                 {'rank': 2,
+                                  'protocol': 'Aave V3',
+                                  'slug': 'aave-v3',
+                                  'category': 'Lending',
+                                  'parent_protocol': 'parent#aave',
+                                  'celo_tvl_usd': 2306344.28,
+                                  'share_of_celo_defi_pct': 17.81,
+                                  'tvl_change_1d_pct': 2.09,
+                                  'tvl_change_7d_pct': 7.51,
+                                  'overlaps_underlying': False},
+                                 {'rank': 3,
+                                  'protocol': 'Mento V2',
+                                  'slug': 'mento-v2',
+                                  'category': 'Algo-Stables',
+                                  'parent_protocol': 'parent#mento',
+                                  'celo_tvl_usd': 916691.65,
+                                  'share_of_celo_defi_pct': 7.08,
+                                  'tvl_change_1d_pct': 100.97,
+                                  'tvl_change_7d_pct': 96.38,
+                                  'overlaps_underlying': False},
+                                 {'rank': 4,
+                                  'protocol': 'Textile FX',
+                                  'slug': 'textile-fx',
+                                  'category': 'Dexs',
+                                  'parent_protocol': None,
+                                  'celo_tvl_usd': 861970.18,
+                                  'share_of_celo_defi_pct': 6.66,
+                                  'tvl_change_1d_pct': 1.1,
+                                  'tvl_change_7d_pct': 7.39,
+                                  'overlaps_underlying': False}],
+               'concentration': {'hhi': 1180.0,
+                                 'hhi_label': 'unconcentrated',
+                                 'top3_share_pct': 49.17,
+                                 'leader': 'Uniswap V3',
+                                 'leader_share_pct': 24.29,
+                                 'basis': 'share of summed Celo TVL across DeFi protocols (excludes CEX/Bridge '
+                                          'categories)'},
+               'tvl_weighted_change_1d_pct': 8.29,
+               'tvl_weighted_change_7d_pct': 10.8,
+               'change_note': 'DefiLlama change_1d/change_7d are protocol-wide (% across all chains), used as a '
+                              'momentum proxy.',
+               'category_breakdown': [{'category': 'Dexs', 'celo_tvl_usd': 6541629.83, 'share_pct': 50.51},
+                                      {'category': 'Lending', 'celo_tvl_usd': 3477288.84, 'share_pct': 26.85},
+                                      {'category': 'Algo-Stables', 'celo_tvl_usd': 916691.65, 'share_pct': 7.08},
+                                      {'category': 'Liquid Staking', 'celo_tvl_usd': 799473.12, 'share_pct': 6.17}],
+               'non_defi_context': [{'protocol': 'Binance CEX', 'category': 'CEX', 'celo_tvl_usd': 47852793.3},
+                                    {'protocol': 'Bybit', 'category': 'CEX', 'celo_tvl_usd': 4514307.92},
+                                    {'protocol': 'Gate', 'category': 'CEX', 'celo_tvl_usd': 594973.04}]},
+ 'summary': 'Celo chain TVL is $11.0M, rank #61 of 426 chains (0.018% of all-chain DeFi TVL). Top Celo DeFi protocols: '
+            'Uniswap V3 $3.1M, Aave V3 $2.3M, Mento V2 $916.7k. Top-3 share 49.17%, HHI 1180.0 (unconcentrated); '
+            'TVL-weighted protocol change +8.29% 1d / +10.80% 7d.'}
+
+_CELO_YS_EXAMPLE: dict = {'as_of': '2026-12-24T10:28:34+00:00',
+ 'chain': 'Celo',
+ 'sources_ok': ['stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'celo_stablecoins': {'total_celo_stablecoin_supply_usd': 119235835.83,
+                      'total_change_1d_pct': 0.17,
+                      'total_change_7d_pct': -0.45,
+                      'total_change_30d_pct': -3.51,
+                      'net_flow_1d_usd': 203474.43,
+                      'net_flow_7d_usd': -543127.48,
+                      'net_flow_30d_usd': -4334691.38,
+                      'usd_pegged_supply_usd': 105497751.95,
+                      'stablecoins_tracked': 22,
+                      'usdm_cusd_dominance_pct': 10.66,
+                      'eurm_ceur_dominance_pct': 1.39,
+                      'usdc_dominance_pct': 11.58,
+                      'usdt_dominance_pct': 66.12,
+                      'brla_dominance_pct': 9.73,
+                      'dominance_note': 'Shares of total Celo stablecoin supply (USD value, incl. non-USD pegs such as '
+                                        'Mento FX stables and BRLA). USDC includes USDC.e (bridged) if listed '
+                                        'separately; USDT includes USDT0 if listed separately. Mento Dollar (cUSD) is '
+                                        'listed as USDm and Mento Euro (cEUR) as EURm by DefiLlama.',
+                      'featured': {'USDT': 78839768.81,
+                                   'USDC': 13804085.45,
+                                   'USDM': 12714612.14,
+                                   'EURM': 1658876.82,
+                                   'BRLA': 11598603.81,
+                                   'WBRL': 115468.16},
+                      'top_stablecoins': [{'symbol': 'USDT',
+                                           'name': 'Tether',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.99894,
+                                           'supply_usd': 78839768.81,
+                                           'share_pct': 66.12,
+                                           'change_1d_pct': 0.0,
+                                           'change_7d_pct': 0.0,
+                                           'change_30d_pct': -5.96},
+                                          {'symbol': 'USDC',
+                                           'name': 'USD Coin',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9998240325,
+                                           'supply_usd': 13804085.45,
+                                           'share_pct': 11.58,
+                                           'change_1d_pct': -0.09,
+                                           'change_7d_pct': -9.69,
+                                           'change_30d_pct': -15.5},
+                                          {'symbol': 'USDm',
+                                           'name': 'Mento Dollar',
+                                           'peg_type': 'peggedUSD',
+                                           'price_usd': 0.9976893987109486,
+                                           'supply_usd': 12714612.14,
+                                           'share_pct': 10.66,
+                                           'change_1d_pct': -0.06,
+                                           'change_7d_pct': -0.37,
+                                           'change_30d_pct': -3.15},
+                                          {'symbol': 'BRLA',
+                                           'name': 'BRLA Digital',
+                                           'peg_type': 'peggedREAL',
+                                           'price_usd': 0.17517497438068463,
+                                           'supply_usd': 11598603.81,
+                                           'share_pct': 9.73,
+                                           'change_1d_pct': 0.94,
+                                           'change_7d_pct': 5.22,
+                                           'change_30d_pct': 40.2}],
+                      'valuation_note': 'Non-USD pegs converted to USD with DefiLlama stablecoin prices.'},
+ 'celo_yields': {'min_pool_tvl_usd': 1000000.0,
+                 'celo_pools_total': 54,
+                 'celo_pools_above_min_tvl': 2,
+                 'celo_pools_below_min_tvl': 52,
+                 'largest_celo_pools_any_tvl': [{'project': 'frax',
+                                                 'symbol': 'SFRXUSD',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 2958594.0,
+                                                 'apy_pct': 4.9,
+                                                 'apy_mean_30d_pct': 4.9,
+                                                 'stablecoin': True},
+                                                {'project': 'aave-v3',
+                                                 'symbol': 'USD₮',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 1087804.0,
+                                                 'apy_pct': 7.62,
+                                                 'apy_mean_30d_pct': 5.307,
+                                                 'stablecoin': True},
+                                                {'project': 'aave-v3',
+                                                 'symbol': 'WETH',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 988872.0,
+                                                 'apy_pct': 2.847,
+                                                 'apy_mean_30d_pct': 2.086,
+                                                 'stablecoin': False}],
+                 'min_tvl_note': 'top_pools_by_tvl / top_stablecoin_pools_by_apy / projects use pools with TVL >= $1M; '
+                                 'largest_celo_pools_any_tvl lists the biggest Celo pools regardless of size.',
+                 'top_pools_by_tvl': [{'project': 'frax',
+                                       'symbol': 'SFRXUSD',
+                                       'pool_meta': None,
+                                       'tvl_usd': 2958594.0,
+                                       'apy_pct': 4.9,
+                                       'apy_mean_30d_pct': 4.9,
+                                       'stablecoin': True},
+                                      {'project': 'aave-v3',
+                                       'symbol': 'USD₮',
+                                       'pool_meta': None,
+                                       'tvl_usd': 1087804.0,
+                                       'apy_pct': 7.62,
+                                       'apy_mean_30d_pct': 5.307,
+                                       'stablecoin': True}],
+                 'top_stablecoin_pools_by_apy': [{'project': 'aave-v3',
+                                                  'symbol': 'USD₮',
+                                                  'pool_meta': None,
+                                                  'tvl_usd': 1087804.0,
+                                                  'apy_pct': 7.62,
+                                                  'apy_mean_30d_pct': 5.307,
+                                                  'stablecoin': True},
+                                                 {'project': 'frax',
+                                                  'symbol': 'SFRXUSD',
+                                                  'pool_meta': None,
+                                                  'tvl_usd': 2958594.0,
+                                                  'apy_pct': 4.9,
+                                                  'apy_mean_30d_pct': 4.9,
+                                                  'stablecoin': True}],
+                 'tvl_weighted_stablecoin_apy_pct': 5.631,
+                 'best_stablecoin_pool': {'project': 'aave-v3',
+                                          'symbol': 'USD₮',
+                                          'pool_meta': None,
+                                          'tvl_usd': 1087804.0,
+                                          'apy_pct': 7.62,
+                                          'apy_mean_30d_pct': 5.307,
+                                          'stablecoin': True},
+                 'projects': [{'project': 'frax',
+                               'pools_above_min_tvl': 1,
+                               'tvl_usd': 2958594.0,
+                               'best_stable_apy_pct': 4.9},
+                              {'project': 'aave-v3',
+                               'pools_above_min_tvl': 1,
+                               'tvl_usd': 1087804.0,
+                               'best_stable_apy_pct': 7.62}]},
+ 'summary': 'Celo stablecoin supply $119.2M (+0.17% 1d, -0.45% 7d, -3.51% 30d; 7d net flow $-543.1k); USDT dominance '
+            '66.12%, USDC dominance 11.58%, USDm (cUSD) dominance 10.66%, EURm (cEUR) dominance 1.39%, BRLA dominance '
+            '9.73%. Featured: USDT $78.8M, USDC $13.8M, USDM $12.7M, EURM $1.7M, BRLA $11.6M, WBRL $115.5k, GBPM '
+            '$121.0k, VGBP $187.8k, USDGLO $119.0k, SBC $20.3k, VCHF $18.3k, CNGN $264.00, KESM $517.77. 2 Celo pools '
+            'with TVL >= $1M; TVL-weighted stablecoin APY 5.631%; best stablecoin pool aave-v3 USD₮ at 7.62% APY '
+            '($1.1M).'}
+
+_CELO_BR_EXAMPLE: dict = {'as_of': '2026-12-24T10:28:34+00:00',
+ 'chain': 'Celo',
+ 'sources_ok': ['chains', 'protocols', 'stablecoins', 'yields'],
+ 'upstream_errors': [],
+ 'stale_cache': False,
+ 'stale_sources': [],
+ 'capital_flows': {'signal': 'neutral',
+                   'stablecoin_supply_usd': 119235835.83,
+                   'stablecoin_change_1d_pct': 0.17,
+                   'stablecoin_change_7d_pct': -0.45,
+                   'stablecoin_change_30d_pct': -3.51,
+                   'net_flow_7d_usd': -543127.48,
+                   'protocol_tvl_weighted_change_7d_pct': 10.8,
+                   'rule': 'inflows if 7d stablecoin supply change > +1%, outflows if < -1%, else neutral'},
+ 'celo_chain': {'celo_tvl_usd': 11002979.66,
+                'global_tvl_rank': 61,
+                'chains_ranked': 426,
+                'all_chains_tvl_usd': 60540401154.04,
+                'share_of_all_defi_tvl_pct': 0.018,
+                'chains_ranked_above': [{'chain': 'Strato Chain', 'tvl_usd': 12817399.3},
+                                        {'chain': 'Injective', 'tvl_usd': 12442274.07}],
+                'chains_ranked_below': [{'chain': 'Immutable zkEVM', 'tvl_usd': 10705998.8},
+                                        {'chain': 'MultiversX', 'tvl_usd': 9995451.05}],
+                'top5_chains': [{'rank': 1, 'chain': 'Ethereum', 'tvl_usd': 33187380988.56},
+                                {'rank': 2, 'chain': 'Base', 'tvl_usd': 4130404226.48},
+                                {'rank': 3, 'chain': 'Solana', 'tvl_usd': 4091521061.37}]},
+ 'top_protocols': {'leader': 'Uniswap V3',
+                   'leader_share_pct': 24.29,
+                   'top3_share_pct': 49.17,
+                   'hhi': 1180.0,
+                   'hhi_label': 'unconcentrated',
+                   'top5': [{'protocol': 'Uniswap V3',
+                             'category': 'Dexs',
+                             'celo_tvl_usd': 3145012.21,
+                             'share_of_celo_defi_pct': 24.29,
+                             'tvl_change_1d_pct': 0.74,
+                             'tvl_change_7d_pct': 7.17},
+                            {'protocol': 'Aave V3',
+                             'category': 'Lending',
+                             'celo_tvl_usd': 2306344.28,
+                             'share_of_celo_defi_pct': 17.81,
+                             'tvl_change_1d_pct': 2.09,
+                             'tvl_change_7d_pct': 7.51},
+                            {'protocol': 'Mento V2',
+                             'category': 'Algo-Stables',
+                             'celo_tvl_usd': 916691.65,
+                             'share_of_celo_defi_pct': 7.08,
+                             'tvl_change_1d_pct': 100.97,
+                             'tvl_change_7d_pct': 96.38}]},
+ 'stablecoins': {'total_celo_stablecoin_supply_usd': 119235835.83,
+                 'total_change_1d_pct': 0.17,
+                 'total_change_7d_pct': -0.45,
+                 'total_change_30d_pct': -3.51,
+                 'net_flow_7d_usd': -543127.48,
+                 'usdt_dominance_pct': 66.12,
+                 'usdc_dominance_pct': 11.58,
+                 'usdm_cusd_dominance_pct': 10.66,
+                 'eurm_ceur_dominance_pct': 1.39,
+                 'brla_dominance_pct': 9.73,
+                 'featured': {'USDT': 78839768.81,
+                              'USDC': 13804085.45,
+                              'USDM': 12714612.14,
+                              'EURM': 1658876.82,
+                              'BRLA': 11598603.81,
+                              'WBRL': 115468.16}},
+ 'top_yields': {'tvl_weighted_stablecoin_apy_pct': 5.631,
+                'best_stablecoin_pool': {'project': 'aave-v3',
+                                         'symbol': 'USD₮',
+                                         'pool_meta': None,
+                                         'tvl_usd': 1087804.0,
+                                         'apy_pct': 7.62,
+                                         'apy_mean_30d_pct': 5.307,
+                                         'stablecoin': True},
+                'top_stablecoin_pools_by_apy': [{'project': 'aave-v3',
+                                                 'symbol': 'USD₮',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 1087804.0,
+                                                 'apy_pct': 7.62,
+                                                 'apy_mean_30d_pct': 5.307,
+                                                 'stablecoin': True},
+                                                {'project': 'frax',
+                                                 'symbol': 'SFRXUSD',
+                                                 'pool_meta': None,
+                                                 'tvl_usd': 2958594.0,
+                                                 'apy_pct': 4.9,
+                                                 'apy_mean_30d_pct': 4.9,
+                                                 'stablecoin': True}],
+                'top_pools_by_tvl': [{'project': 'frax',
+                                      'symbol': 'SFRXUSD',
+                                      'pool_meta': None,
+                                      'tvl_usd': 2958594.0,
+                                      'apy_pct': 4.9,
+                                      'apy_mean_30d_pct': 4.9,
+                                      'stablecoin': True},
+                                     {'project': 'aave-v3',
+                                      'symbol': 'USD₮',
+                                      'pool_meta': None,
+                                      'tvl_usd': 1087804.0,
+                                      'apy_pct': 7.62,
+                                      'apy_mean_30d_pct': 5.307,
+                                      'stablecoin': True}],
+                'largest_celo_pools_any_tvl': [{'project': 'frax',
+                                                'symbol': 'SFRXUSD',
+                                                'pool_meta': None,
+                                                'tvl_usd': 2958594.0,
+                                                'apy_pct': 4.9,
+                                                'apy_mean_30d_pct': 4.9,
+                                                'stablecoin': True},
+                                               {'project': 'aave-v3',
+                                                'symbol': 'USD₮',
+                                                'pool_meta': None,
+                                                'tvl_usd': 1087804.0,
+                                                'apy_pct': 7.62,
+                                                'apy_mean_30d_pct': 5.307,
+                                                'stablecoin': True}]},
+ 'agent_brief': 'Celo holds $11.0M TVL, #61 among 426 chains (0.018% of all DeFi TVL). Celo stablecoin supply is '
+                '$119.2M (+0.17% 1d, -0.45% 7d), signalling neutral; USDT dominance 66.12%, USDC dominance 11.58%, '
+                'USDm (cUSD) dominance 10.66%, EURm (cEUR) dominance 1.39%. Uniswap V3 leads Celo DeFi with 24.29% '
+                'share (top-3 49.17%, HHI 1180.0, unconcentrated). TVL-weighted Celo stablecoin APY is 5.631%, with '
+                'aave-v3 USD₮ best at 7.62% ($1.1M TVL). Informational only; not financial advice.'}
+
+
+CELO_PRODUCTS: dict[str, dict[str, Any]] = {
+    "/v1/celo-tvl-protocols": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Celo ecosystem size and structure: live Celo chain TVL, global TVL rank and "
+            "share of all DeFi TVL (DefiLlama chains); top Celo DeFi protocols by Celo TVL (Uniswap V3, Aave V3, "
+            "Mento V2, Textile FX, stCELO and others) with category, 1d/7d growth and share; "
+            "protocol concentration (HHI + top-3 share) and category breakdown. sources_ok / upstream_errors report upstream status, "
+            "with stale-cache fallback. No query parameters required"
+        ),
+        "input": {},
+        "schema": _CELO_NO_PARAMS,
+        "output_example": _CELO_TVL_EXAMPLE,
+        "tags": ["celo", "tvl", "defi", "protocols", "ecosystem"],
+    },
+    "/v1/celo-yields-stablecoins": {
+        "amount": "10000",
+        "usd": "0.01",
+        "desc": (
+            "Use when you need Celo stablecoin flows and yields: live Celo stablecoin supply breakdown (USDT, USDC, "
+            "USDm/cUSD, EURm/cEUR, BRLA and Mento FX stables) with total supply, 1d/7d/30d change, 1d/7d/30d net flows and "
+            "USDT/USDC/cUSD/cEUR dominance; top Celo DeFi yield pools (Frax, Aave V3, Uniswap V3, Moola and others; "
+            "TVL >= $1M plus the largest Celo pools of any size) by TVL and top stablecoin pools by APY, TVL-weighted stablecoin APY and per-project rollups. "
+            "No query parameters required"
+        ),
+        "input": {},
+        "schema": _CELO_NO_PARAMS,
+        "output_example": _CELO_YS_EXAMPLE,
+        "tags": ["celo", "stablecoins", "yields", "apy", "cusd", "mento"],
+    },
+    "/v1/celo-ecosystem-brief": {
+        "amount": "20000",
+        "usd": "0.02",
+        "desc": (
+            "Use when you need a Celo ecosystem call: structured agent brief combining the Celo capital-flow "
+            "signal (inflows / outflows / neutral), TVL rank, top protocols and concentration (HHI), stablecoin supply and "
+            "USDT/USDC/cUSD/cEUR dominance, and top Celo yield pools, with a concise agent_brief paragraph. No query parameters required"
+        ),
+        "input": {},
+        "schema": _CELO_NO_PARAMS,
+        "output_example": _CELO_BR_EXAMPLE,
+        "tags": ["celo", "ecosystem", "brief", "capital-flows"],
+    },
+}
+
+ALL_PRODUCTS = {**PRODUCTS, **CELO_PRODUCTS}
+
+
 def public_base(request: Request | None = None) -> str:
     """RENDER_EXTERNAL_URL first, then PUBLIC_BASE_URL, then the default public Render URL."""
     env = os.getenv("RENDER_EXTERNAL_URL") or os.getenv("PUBLIC_BASE_URL")
@@ -628,7 +1032,7 @@ resource_server.register_extension(bazaar_resource_server_extension)
 
 _pub = public_base()
 routes: dict[str, RouteConfig] = {}
-for path, p in PRODUCTS.items():
+for path, p in ALL_PRODUCTS.items():
     routes[f"GET {path}"] = RouteConfig(
         accepts=[PaymentOption(
             scheme="exact",
@@ -675,6 +1079,28 @@ async def v1_restaking_risk_brief() -> JSONResponse:
     return await _guard(restaking_risk_brief())
 
 
+async def _run_celo(coro):
+    try:
+        return JSONResponse(await coro)
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(status_code=502, detail=f"upstream failure: {exc}") from exc
+
+
+@app.get("/v1/celo-tvl-protocols")
+async def v1_celo_tvl_protocols() -> JSONResponse:
+    return await _run_celo(celo_tvl_protocols())
+
+
+@app.get("/v1/celo-yields-stablecoins")
+async def v1_celo_yields_stablecoins() -> JSONResponse:
+    return await _run_celo(celo_yields_stablecoins())
+
+
+@app.get("/v1/celo-ecosystem-brief")
+async def v1_celo_ecosystem_brief() -> JSONResponse:
+    return await _run_celo(celo_ecosystem_brief())
+
+
 @app.get("/health")
 async def health() -> dict[str, Any]:
     return {
@@ -686,6 +1112,7 @@ async def health() -> dict[str, Any]:
         "facilitator": FACILITATOR_URL,
         "public_base_url": public_base(),
         "prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in PRODUCTS.items()},
+        "celo_ecosystem_prices": {k: {"usd": v["usd"], "atomic": v["amount"]} for k, v in CELO_PRODUCTS.items()},
     }
 
 
@@ -712,7 +1139,7 @@ def _catalog(base: str) -> dict[str, Any]:
                 "example": f"{base}{path}",
                 "extensions": declare_discovery_extension(input=p["input"], input_schema=p["schema"], output=OutputConfig(example=p["output_example"])),
             }
-            for path, p in PRODUCTS.items()
+            for path, p in ALL_PRODUCTS.items()
         ],
         "free": {"root": f"{base}/", "health": f"{base}/health", "discovery": f"{base}/.well-known/x402", "openapi": f"{base}/openapi.json"},
         "facilitator": {"baseUrl": FACILITATOR_URL, "kinds": [{"x402Version": 2, "scheme": "exact", "network": NETWORK}]},
@@ -720,7 +1147,7 @@ def _catalog(base: str) -> dict[str, Any]:
             "note": "HTTP x402 endpoints; MCP clients can wrap each GET as a paid tool.",
             "tools": [
                 {"name": path.strip("/").replace("/", "_").replace("-", "_"), "endpoint": f"{base}{path}", "method": "GET", "price_usdc": p["usd"], "inputSchema": {"type": "object", **p["schema"]}}
-                for path, p in PRODUCTS.items()
+                for path, p in ALL_PRODUCTS.items()
             ],
         },
         "docs": f"{base}/",
@@ -748,6 +1175,7 @@ async def root(request: Request) -> dict[str, Any]:
             "GET /v1/lrt-pegs-yields": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/restaking-tvl-share": "HTTP 402 -> pay 0.01 USDC (10000 atomic)",
             "GET /v1/restaking-risk-brief": "HTTP 402 -> pay 0.02 USDC (20000 atomic)",
+            **{f"GET {path}": f"HTTP 402 -> pay {p['usd']} USDC ({p['amount']} atomic) [Celo Ecosystem Intel]" for path, p in CELO_PRODUCTS.items()},
         },
         "pricing": {k: {"usd": v["usd"], "atomic_usdc": v["amount"]} for k, v in PRODUCTS.items()},
         "discovery": f"{base}/.well-known/x402",
