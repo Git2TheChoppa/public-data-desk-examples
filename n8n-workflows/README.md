@@ -4,6 +4,28 @@ Production-ready **n8n v1+ workflow JSONs**, **Claude Desktop / Cursor MCP confi
 
 Import directly into n8n (`Workflows -> Import from File`) to automate SEC insider-trading alerts and competitor hiring intelligence in under 5 minutes.
 
+## Turnkey Apify Cloud Workflows (Zero Render Dependency)
+
+Three ready-to-import workflows that call **Public Data Desk** Actors directly on **Apify Cloud**, which is available 24/7. They use the Apify API endpoint `https://api.apify.com/v2/acts/<ACTOR_ID>/run-sync-get-dataset-items` with the opaque Actor ID, so they do not depend on any self-hosted or Render service.
+
+### Import in 3 steps
+
+1. **Download** one of the workflow JSON files below.
+2. In n8n, open **Workflows -> Add Workflow -> Import from File** and select the JSON.
+3. **Set credentials:** create an n8n **Header Auth** credential with Name `Authorization` and Value `Bearer <YOUR_APIFY_TOKEN>`, then attach it to the **Run Apify Actor** node. Then attach your Slack credentials, set your destination webhook URL (the templates use `https://example.com/webhook/...` placeholders), or attach Google Sheets credentials and set your spreadsheet ID. Click **Test Workflow**, then activate it.
+
+| Workflow | File | Trigger schedule | Apify Actor (ID) | What it outputs |
+| --- | --- | --- | --- | --- |
+| **SEC Form 4 Insider Alerts** | [`sec-form4-insider-alerts.json`](sec-form4-insider-alerts.json) | Every 30 minutes | SEC EDGAR Filings Monitor (`XoqoUdGNkqdToz7Kq`) | New Form 4 filings only (deduplicated in workflow static data): ticker, company, insider, role, buy/sell direction, shares and USD value bought/sold, 10b5-1 flag and filing URL, sent to Slack and a webhook. |
+| **Shopify Price Drop & Restock Monitor** | [`shopify-price-drop-monitor.json`](shopify-price-drop-monitor.json) | Every 6 hours | Shopify Product & Price Monitor (`rW2UFJybfLcSafdLJ`) | Price drops, restocks and newly discounted products, compared with the previous run via `$getWorkflowStaticData('global')` (price, compare-at price, availability), sent to Slack and a webhook. The first run only saves a baseline. |
+| **ATS Hiring Lead Pipeline** | [`ats-hiring-lead-pipeline.json`](ats-hiring-lead-pipeline.json) | Daily at 7 AM | Greenhouse, Lever & Ashby Jobs Monitor (`uqMMxAqY7aR5Ltcnx`) | New job postings normalized to company, role, department, location and apply URL, appended one row per role to Google Sheets, plus one webhook POST grouping roles by hiring company. Jobs already delivered are skipped on later runs. |
+
+Each workflow also has a **Run Manually (Test)** trigger. n8n saves workflow static data only for executions of an **active** workflow, so deduplication and price diffs apply to scheduled runs; manual tests can repeat alerts.
+
+Actor input fields you can edit in the **Run Apify Actor** node: `tickers`, `formTypes`, `maxFilingsPerCompany` (SEC); `stores`, `maxProductsPerStore`, `maxItems` (Shopify); `companies`, `maxItemsPerCompany`, `maxItems` (jobs).
+
+---
+
 ## Included Free in This Repo (2 Turnkey Workflows + MCP + CLI)
 
 | Workflow | File | What It Automates |
@@ -27,11 +49,7 @@ Want the complete end-to-end **Public Data Desk Financial & B2B Intelligence Pro
 - **03. B2B Company Enrichment & Email Verification Pipeline** — Webhook-triggered (`POST /pdd-enrich-domains`) pipeline that extracts public website contacts, verifies every email (MX, disposable, typo, role checks), scores leads 0–100, and upserts qualified leads to Google Sheets & Postgres CRM.
 - **04. Podcast-to-Newsletter & Social AI Pipeline** — Monitors podcast RSS feeds daily, transcribes new episodes with Whisper timestamps, extracts quotes & top takeaways, drafts a newsletter + 5-post social thread, logs to Google Sheets, and emails the draft to your editor.
 
-**Pro Pack purchase (hosted FilingPulse x402 service) — $39 USDC on Solana, instant download:** [https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro](https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro)
-
-This checkout is hosted on Render and may be unavailable during hosting interruptions. **Only send payment after confirming that the checkout page loads.** The free workflows above run directly on Apify and do not depend on this service.
-
-Send at least 39 USDC (Solana) to `CDYwXPcDMGr3pBn7ssEJHE1xVrRyGdphVfkvMjWePuxj`, paste your transaction signature on the checkout page, and download the `.zip` immediately. Questions or custom n8n/MCP workflows? Email `hello@publicdatadesk.com`.
+**Pro Pack — $39 USDC on Solana.** To purchase, email `hello@publicdatadesk.com` and we will send payment and download instructions. The free workflows in this folder run directly on Apify Cloud and do not depend on any other hosted service. Questions or custom n8n/MCP workflows? Email `hello@publicdatadesk.com`.
 
 ---
 

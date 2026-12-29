@@ -1,0 +1,250 @@
+{
+  "name": "Public Data Desk - Shopify Price Drop & Restock Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Shopify Price Drop & Restock Monitor\n**Public Data Desk**\n\n1. Create an n8n **Header Auth** credential: Name `Authorization`, Value `Bearer <YOUR_APIFY_TOKEN>`. Attach it to **Run Apify Actor**.\n2. Edit the `stores` list in the **Run Apify Actor** JSON body.\n3. Attach Slack credentials to **Send Slack Alert** and/or set your URL in **Send Webhook Alert**.\n4. Activate the workflow. The first run saves a baseline; later runs alert on price drops, restocks and new sales.\n\nRuns on Apify Cloud 24/7. No self-hosted API needed.",
+        "width": 440,
+        "height": 360
+      },
+      "id": "db914829-5c08-4612-8245-4199c1c6f19c",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -280
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "f7ea295c-236f-4a8f-ad9b-f0cb550b9410",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fdd80bd2-8dc5-484f-ac6a-4f61e6ddaa4d",
+      "name": "Run Manually (Test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/rW2UFJybfLcSafdLJ/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "timeout",
+              "value": "300"
+            },
+            {
+              "name": "maxItems",
+              "value": "250"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"stores\": [\n    \"allbirds.com\",\n    \"gymshark.com\"\n  ],\n  \"maxProductsPerStore\": 50,\n  \"maxItems\": 100,\n  \"onlyChanges\": false\n}",
+        "options": {
+          "timeout": 320000
+        }
+      },
+      "id": "2a7262bf-db50-46a2-8104-40d719db425c",
+      "name": "Run Apify Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apify run-sync-get-dataset-items returns a JSON array. n8n splits arrays into\n// one item per record, but handle a single wrapped array too.\nfunction actorRows() {\n  const out = [];\n  for (const item of $input.all()) {\n    const j = item.json;\n    if (Array.isArray(j)) out.push(...j);\n    else if (j && Array.isArray(j.items)) out.push(...j.items);\n    else if (j && typeof j === 'object') out.push(j);\n  }\n  return out.filter((r) => r && typeof r === 'object' && !r.error);\n}\n\nconst rows = actorRows().filter((r) => r.productId != null && r.status !== 'error');\nconst state = $getWorkflowStaticData('global');\nconst firstRun = !state.shopifySnapshot;\nconst prev = state.shopifySnapshot || {};\nconst next = {};\nconst changes = [];\n\nconst toNum = (v) => (v === null || v === undefined || v === '' ? null : Number(v));\nconst money = (v, c) => (v === null ? 'n/a' : (c ? c + ' ' : '') + Number(v).toFixed(2));\n\nfor (const r of rows) {\n  const key = `${r.store || ''}:${r.productId}`;\n  const price = toNum(r.priceMin);\n  const compareAt = toNum(r.compareAtPriceMax);\n  const available = r.available === true;\n  next[key] = { priceMin: price, compareAtPriceMax: compareAt, available, title: r.title || '' };\n\n  const before = prev[key];\n  if (firstRun || !before) continue;\n\n  const events = [];\n  const prevPrice = toNum(before.priceMin);\n  if (price !== null && prevPrice !== null && price < prevPrice) events.push('PRICE_DROP');\n  if (before.available === false && available === true) events.push('RESTOCK');\n  const prevCompare = toNum(before.compareAtPriceMax);\n  if (compareAt !== null && price !== null && compareAt > price && !(prevCompare !== null && prevCompare > (prevPrice ?? prevCompare))) events.push('NEW_SALE');\n  if (events.length === 0) continue;\n\n  const dropPct = events.includes('PRICE_DROP') && prevPrice ? Math.round(((prevPrice - price) / prevPrice) * 1000) / 10 : null;\n  const variants = Array.isArray(r.variants) ? r.variants : [];\n  const inStockVariants = variants.filter((v) => v && v.available === true).length;\n  const cur = r.currency || '';\n\n  const alertText = [\n    `*${events.join(' + ')}* | ${r.storeName || r.store || ''}`,\n    `${r.title || ''}`,\n    `Price: ${money(prevPrice, cur)} -> ${money(price, cur)}${dropPct !== null ? ` (-${dropPct}%)` : ''}`,\n    compareAt !== null ? `Compare-at price: ${money(compareAt, cur)}` : '',\n    `In stock: ${available ? 'yes' : 'no'} (${inStockVariants}/${variants.length || r.variantCount || 0} variants)`,\n    r.url || '',\n  ].filter(Boolean).join('\\n');\n\n  changes.push({ json: {\n    hasChange: true,\n    changeTypes: events.join(','),\n    store: r.store || '',\n    storeName: r.storeName || '',\n    productId: r.productId,\n    title: r.title || '',\n    url: r.url || '',\n    currency: cur,\n    previousPriceMin: prevPrice,\n    priceMin: price,\n    priceMax: toNum(r.priceMax),\n    dropPercent: dropPct,\n    previousCompareAtPriceMax: prevCompare,\n    compareAtPriceMax: compareAt,\n    onSale: r.onSale === true || (compareAt !== null && price !== null && compareAt > price),\n    previousAvailable: before.available === true,\n    available,\n    inStockVariants,\n    variantCount: r.variantCount ?? variants.length,\n    alertText,\n  }});\n}\n\n// Merge so products missing from this run (e.g. maxItems cut-off) keep their last snapshot.\nstate.shopifySnapshot = Object.assign({}, prev, next);\nstate.shopifyLastRunAt = new Date().toISOString();\n\nif (changes.length === 0) return [{ json: { hasChange: false, baselineSaved: firstRun, productsChecked: rows.length } }];\nreturn changes;\n"
+      },
+      "id": "e50c690a-2b66-47ab-8606-c8a6905e3509",
+      "name": "Diff Prices & Stock (Static Data)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "shop-change",
+              "leftValue": "={{ $json.hasChange }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c89dee0a-b325-4a24-a748-2609a6a934af",
+      "name": "Price Drops or Restocks?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#price-alerts",
+          "mode": "name"
+        },
+        "text": "={{ $json.alertText }}",
+        "otherOptions": {}
+      },
+      "id": "03a7c5df-89d1-46d5-abee-565d1bafb665",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/webhook/shopify-price-alerts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'Public Data Desk', type: 'shopify_price_change', changeTypes: $json.changeTypes, store: $json.store, productId: $json.productId, title: $json.title, url: $json.url, currency: $json.currency, previousPriceMin: $json.previousPriceMin, priceMin: $json.priceMin, dropPercent: $json.dropPercent, compareAtPriceMax: $json.compareAtPriceMax, previousAvailable: $json.previousAvailable, available: $json.available, text: $json.alertText }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "95cab05e-36cf-45ae-a6eb-c9dcae4aea21",
+      "name": "Send Webhook Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually (Test)": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Actor": {
+      "main": [
+        [
+          {
+            "node": "Diff Prices & Stock (Static Data)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diff Prices & Stock (Static Data)": {
+      "main": [
+        [
+          {
+            "node": "Price Drops or Restocks?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Price Drops or Restocks?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Webhook Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "note": "Built by Public Data Desk. Create an n8n Header Auth credential named Authorization with value 'Bearer <YOUR_APIFY_TOKEN>' and attach it to 'Run Apify Actor'. Calls the Apify Cloud API directly."
+  }
+}

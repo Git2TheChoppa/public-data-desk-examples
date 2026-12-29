@@ -1,0 +1,259 @@
+{
+  "name": "Public Data Desk - ATS Hiring Lead Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## ATS Hiring Lead Pipeline\n**Public Data Desk**\n\n1. Create an n8n **Header Auth** credential: Name `Authorization`, Value `Bearer <YOUR_APIFY_TOKEN>`. Attach it to **Run Apify Actor**.\n2. Edit the `companies` list (Greenhouse, Lever, Ashby and other ATS boards) in the **Run Apify Actor** JSON body.\n3. Attach Google Sheets credentials and set your spreadsheet in **Append Leads to Google Sheets**. Set your URL in **Send Grouped Leads to Webhook**.\n4. Activate the workflow. Jobs already delivered are remembered in workflow static data, so each run only adds new roles.\n\nRuns on Apify Cloud 24/7. No self-hosted API needed.",
+        "width": 440,
+        "height": 380
+      },
+      "id": "a01e8921-dccd-42c1-a2d4-cca6cc50ff50",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 7
+            }
+          ]
+        }
+      },
+      "id": "2c1ee2e5-d43b-456a-bd70-de466cd59be4",
+      "name": "Daily 7 AM",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2b90df3c-2ee0-402f-85fa-298d8a431774",
+      "name": "Run Manually (Test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/uqMMxAqY7aR5Ltcnx/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "timeout",
+              "value": "300"
+            },
+            {
+              "name": "maxItems",
+              "value": "500"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"companies\": [\n    \"stripe\",\n    \"https://jobs.lever.co/spotify\",\n    \"ramp.com\",\n    \"workable:huggingface\"\n  ],\n  \"maxItemsPerCompany\": 25,\n  \"maxItems\": 200,\n  \"includeDescription\": false\n}",
+        "options": {
+          "timeout": 320000
+        }
+      },
+      "id": "1e2bea68-db54-4380-ad8e-02cfd72c1ed2",
+      "name": "Run Apify Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apify run-sync-get-dataset-items returns a JSON array. n8n splits arrays into\n// one item per record, but handle a single wrapped array too.\nfunction actorRows() {\n  const out = [];\n  for (const item of $input.all()) {\n    const j = item.json;\n    if (Array.isArray(j)) out.push(...j);\n    else if (j && Array.isArray(j.items)) out.push(...j.items);\n    else if (j && typeof j === 'object') out.push(j);\n  }\n  return out.filter((r) => r && typeof r === 'object' && !r.error);\n}\n\nconst rows = actorRows().filter((r) => r.jobId != null || r.title);\nconst state = $getWorkflowStaticData('global');\nstate.seenJobs = state.seenJobs || {};\nconst seen = state.seenJobs;\n\nconst clean = (v) => (v === null || v === undefined ? '' : String(v).replace(/\\s+/g, ' ').trim());\n\n// Pass 1: normalize and drop jobs already delivered by an earlier run.\nconst fresh = [];\nconst seenThisRun = new Set();\nfor (const r of rows) {\n  const company = clean(r.company) || clean(r.companySlug) || clean(r.input) || 'Unknown company';\n  const jobKey = `${clean(r.ats)}:${clean(r.companySlug) || company}:${clean(r.jobId) || clean(r.jobUrl) || clean(r.title)}`;\n  if (seen[jobKey] || seenThisRun.has(jobKey)) continue;\n  seenThisRun.add(jobKey);\n  const locations = Array.isArray(r.locations) && r.locations.length ? r.locations.map(clean).filter(Boolean) : [clean(r.location)].filter(Boolean);\n  fresh.push({\n    jobKey,\n    company,\n    companySlug: clean(r.companySlug),\n    ats: clean(r.ats),\n    role: clean(r.title),\n    department: clean(r.department) || clean(r.team) || 'Unspecified',\n    location: clean(r.location) || locations.join(' | '),\n    locations: locations.join(' | '),\n    isRemote: r.isRemote === true,\n    employmentType: clean(r.employmentType),\n    salaryMin: r.salaryMin ?? '',\n    salaryMax: r.salaryMax ?? '',\n    salaryCurrency: clean(r.salaryCurrency),\n    salaryText: clean(r.salaryText),\n    postedAt: clean(r.postedAt),\n    isNew: r.isNew === true,\n    jobUrl: clean(r.jobUrl),\n    applyUrl: clean(r.applyUrl) || clean(r.jobUrl),\n    boardUrl: clean(r.boardUrl),\n    jobId: clean(r.jobId),\n  });\n}\n\n// Pass 2: group by hiring company.\nconst groups = {};\nfor (const j of fresh) {\n  const g = (groups[j.company] ||= { company: j.company, ats: j.ats, boardUrl: j.boardUrl, openRoles: 0, roles: [], departments: new Set(), locations: new Set(), applyUrls: [] });\n  g.openRoles += 1;\n  g.roles.push(j.role);\n  g.departments.add(j.department);\n  if (j.location) g.locations.add(j.location);\n  if (j.applyUrl) g.applyUrls.push(j.applyUrl);\n}\nconst detectedAt = new Date().toISOString();\nconst companies = Object.values(groups)\n  .map((g) => ({ company: g.company, ats: g.ats, boardUrl: g.boardUrl, openRoles: g.openRoles, roles: g.roles, departments: [...g.departments], locations: [...g.locations], applyUrls: g.applyUrls }))\n  .sort((a, b) => b.openRoles - a.openRoles);\n\nfor (const j of fresh) seen[j.jobKey] = detectedAt;\nconst keys = Object.keys(seen);\nif (keys.length > 20000) for (const k of keys.slice(0, keys.length - 20000)) delete seen[k];\n\nif (fresh.length === 0) return [{ json: { hasLeads: false, newJobs: 0 } }];\n\nreturn fresh.map((j) => ({ json: {\n  hasLeads: true,\n  detectedAt,\n  company: j.company,\n  companyOpenRoles: groups[j.company].openRoles,\n  role: j.role,\n  department: j.department,\n  location: j.location,\n  locations: j.locations,\n  isRemote: j.isRemote,\n  employmentType: j.employmentType,\n  ats: j.ats,\n  salaryMin: j.salaryMin,\n  salaryMax: j.salaryMax,\n  salaryCurrency: j.salaryCurrency,\n  salaryText: j.salaryText,\n  postedAt: j.postedAt,\n  isNew: j.isNew,\n  applyUrl: j.applyUrl,\n  jobUrl: j.jobUrl,\n  boardUrl: j.boardUrl,\n  jobId: j.jobId,\n  companySlug: j.companySlug,\n  hiringCompanies: companies.length,\n  companySummary: companies.find((c) => c.company === j.company),\n}}));\n"
+      },
+      "id": "f6c7d3e5-1d4f-4c88-9134-d22cd69a7627",
+      "name": "Normalize & Group Hiring Leads",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "ats-leads",
+              "leftValue": "={{ $json.hasLeads }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c76a5887-c705-4369-82ab-b24c96d920ee",
+      "name": "New Hiring Leads?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Hiring_Leads",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "26a0448c-106d-42f2-ae92-a2cd212ea5d8",
+      "name": "Append Leads to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        600,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/webhook/ats-hiring-leads",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'Public Data Desk', type: 'ats_hiring_leads', detectedAt: $json.detectedAt, newJobs: $('Normalize & Group Hiring Leads').all().filter(i => i.json.hasLeads).length, companies: [...new Map($('Normalize & Group Hiring Leads').all().filter(i => i.json.hasLeads).map(i => [i.json.company, i.json.companySummary])).values()] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "d1aa0f27-6c38-4133-9438-9ec750f23e85",
+      "name": "Send Grouped Leads to Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        180
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Daily 7 AM": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually (Test)": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Actor": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Group Hiring Leads",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Group Hiring Leads": {
+      "main": [
+        [
+          {
+            "node": "New Hiring Leads?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Hiring Leads?": {
+      "main": [
+        [
+          {
+            "node": "Append Leads to Google Sheets",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Grouped Leads to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "note": "Built by Public Data Desk. Create an n8n Header Auth credential named Authorization with value 'Bearer <YOUR_APIFY_TOKEN>' and attach it to 'Run Apify Actor'. Calls the Apify Cloud API directly."
+  }
+}

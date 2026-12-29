@@ -1,0 +1,250 @@
+{
+  "name": "Public Data Desk - SEC Form 4 Insider Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## SEC Form 4 Insider Alerts\n**Public Data Desk**\n\n1. Create an n8n **Header Auth** credential: Name `Authorization`, Value `Bearer <YOUR_APIFY_TOKEN>`. Attach it to **Run Apify Actor**.\n2. Edit the tickers in the **Run Apify Actor** JSON body.\n3. Attach Slack credentials to **Send Slack Alert** and/or set your URL in **Send Webhook Alert**.\n4. Activate the workflow. Already-alerted filings are remembered in workflow static data.\n\nRuns on Apify Cloud 24/7. No self-hosted API needed.",
+        "width": 440,
+        "height": 340
+      },
+      "id": "480e96b2-a051-40b9-8dc5-8748288cadfc",
+      "name": "Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 30
+            }
+          ]
+        }
+      },
+      "id": "08f7bdfe-7ca7-4d80-bf0a-e891bda3f5e4",
+      "name": "Every 30 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "55c00d14-a7e8-4953-a83d-706bef1964a0",
+      "name": "Run Manually (Test)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -460,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/XoqoUdGNkqdToz7Kq/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "clean",
+              "value": "true"
+            },
+            {
+              "name": "timeout",
+              "value": "300"
+            },
+            {
+              "name": "maxItems",
+              "value": "100"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"tickers\": [\n    \"AAPL\",\n    \"NVDA\",\n    \"TSLA\",\n    \"MSFT\"\n  ],\n  \"formTypes\": [\n    \"4\"\n  ],\n  \"maxFilingsPerCompany\": 10,\n  \"parseForm4Transactions\": true,\n  \"includeKeyFinancials\": false\n}",
+        "options": {
+          "timeout": 320000
+        }
+      },
+      "id": "b7392f2c-234f-4678-96e0-2c4ecd58699b",
+      "name": "Run Apify Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -200,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Apify run-sync-get-dataset-items returns a JSON array. n8n splits arrays into\n// one item per record, but handle a single wrapped array too.\nfunction actorRows() {\n  const out = [];\n  for (const item of $input.all()) {\n    const j = item.json;\n    if (Array.isArray(j)) out.push(...j);\n    else if (j && Array.isArray(j.items)) out.push(...j.items);\n    else if (j && typeof j === 'object') out.push(j);\n  }\n  return out.filter((r) => r && typeof r === 'object' && !r.error);\n}\n\nconst rows = actorRows();\nconst state = $getWorkflowStaticData('global');\nstate.seenForm4 = state.seenForm4 || {};\nconst seen = state.seenForm4;\n\nconst usd = (n) => (typeof n === 'number' && isFinite(n) ? '$' + Math.round(n).toLocaleString('en-US') : 'n/a');\nconst num = (n) => (typeof n === 'number' && isFinite(n) ? n.toLocaleString('en-US') : '0');\n\nconst alerts = [];\nfor (const r of rows) {\n  const isForm4 = r.isForm4 === true || String(r.form || '').replace(/^4\\/A$/, '4') === '4';\n  if (!isForm4) continue;\n  const key = String(r.accessionNumber || '') + '|' + String(r.reportingOwnerCik || r.reportingOwnerName || '');\n  if (!r.accessionNumber || seen[key]) continue;\n  seen[key] = r.filingDate || new Date().toISOString();\n\n  let direction = 'OTHER';\n  if (r.hasOpenMarketPurchase && r.hasOpenMarketSale) direction = 'BUY & SELL';\n  else if (r.hasOpenMarketPurchase) direction = 'BUY';\n  else if (r.hasOpenMarketSale) direction = 'SELL';\n\n  const ticker = r.ticker || r.issuerTradingSymbol || '';\n  const insider = r.reportingOwnerName || 'Unknown insider';\n  const role = r.officerTitle || r.insiderRelationship || 'Insider';\n  const txns = Array.isArray(r.transactions) ? r.transactions : [];\n  const txnSummary = txns.slice(0, 5).map((t) =>\n    `${t.transactionCode || '?'} ${num(t.shares)} @ ${t.pricePerShare != null ? '$' + t.pricePerShare : 'n/a'} (${t.date || ''})`\n  ).join('; ');\n\n  const alertText = [\n    `*Form 4 ${direction}* | \\`${ticker}\\` ${r.companyName || ''}`.trim(),\n    `${insider} (${role})`,\n    `Bought: ${num(r.openMarketSharesBought)} sh / ${usd(r.openMarketValueBoughtUsd)} | Sold: ${num(r.openMarketSharesSold)} sh / ${usd(r.openMarketValueSoldUsd)}`,\n    `Filed: ${r.filingDate || ''}${r.is10b5_1Plan ? ' | 10b5-1 plan' : ''}`,\n    txnSummary ? `Transactions: ${txnSummary}` : '',\n    r.filingUrl || r.filingIndexUrl || '',\n  ].filter(Boolean).join('\\n');\n\n  alerts.push({ json: {\n    hasAlert: true,\n    ticker,\n    companyName: r.companyName || '',\n    form: r.form || '4',\n    direction,\n    insider,\n    role,\n    isDirector: !!r.isDirector,\n    isOfficer: !!r.isOfficer,\n    isTenPercentOwner: !!r.isTenPercentOwner,\n    filingDate: r.filingDate || '',\n    periodOfReport: r.periodOfReport || r.reportDate || '',\n    accessionNumber: r.accessionNumber,\n    openMarketSharesBought: r.openMarketSharesBought ?? 0,\n    openMarketValueBoughtUsd: r.openMarketValueBoughtUsd ?? 0,\n    openMarketSharesSold: r.openMarketSharesSold ?? 0,\n    openMarketValueSoldUsd: r.openMarketValueSoldUsd ?? 0,\n    is10b5_1Plan: !!r.is10b5_1Plan,\n    transactionCount: r.transactionCount ?? txns.length,\n    filingUrl: r.filingUrl || r.filingIndexUrl || '',\n    alertText,\n  }});\n}\n\n// Keep the dedupe memory bounded.\nconst keys = Object.keys(seen);\nif (keys.length > 5000) for (const k of keys.slice(0, keys.length - 5000)) delete seen[k];\n\nif (alerts.length === 0) return [{ json: { hasAlert: false, newForm4Count: 0 } }];\nreturn alerts;\n"
+      },
+      "id": "abd329ea-7048-4ad3-9496-a258f1b1be9a",
+      "name": "Filter Form 4 & Format Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        60,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "form4-new",
+              "leftValue": "={{ $json.hasAlert }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "3464a339-f5f5-40af-9eec-6b3f157cfd84",
+      "name": "New Form 4 Filings?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#sec-insider-alerts",
+          "mode": "name"
+        },
+        "text": "={{ $json.alertText }}",
+        "otherOptions": {}
+      },
+      "id": "0e59d042-eb86-46f8-bf3a-c1cd4e8861b3",
+      "name": "Send Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        600,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://example.com/webhook/sec-form4-alerts",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ source: 'Public Data Desk', type: 'sec_form4_alert', ticker: $json.ticker, companyName: $json.companyName, direction: $json.direction, insider: $json.insider, role: $json.role, filingDate: $json.filingDate, accessionNumber: $json.accessionNumber, openMarketValueBoughtUsd: $json.openMarketValueBoughtUsd, openMarketValueSoldUsd: $json.openMarketValueSoldUsd, is10b5_1Plan: $json.is10b5_1Plan, filingUrl: $json.filingUrl, text: $json.alertText }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "8181c8d4-f7bf-4da2-be9f-f168cbbea70b",
+      "name": "Send Webhook Alert",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        600,
+        180
+      ]
+    }
+  ],
+  "connections": {
+    "Every 30 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Manually (Test)": {
+      "main": [
+        [
+          {
+            "node": "Run Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Apify Actor": {
+      "main": [
+        [
+          {
+            "node": "Filter Form 4 & Format Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Form 4 & Format Alerts": {
+      "main": [
+        [
+          {
+            "node": "New Form 4 Filings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Form 4 Filings?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send Webhook Alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "note": "Built by Public Data Desk. Create an n8n Header Auth credential named Authorization with value 'Bearer <YOUR_APIFY_TOKEN>' and attach it to 'Run Apify Actor'. Calls the Apify Cloud API directly."
+  }
+}
