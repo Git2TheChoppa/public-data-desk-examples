@@ -1,97 +1,92 @@
-# Public Data Desk examples: SEC EDGAR, jobs, contacts, email verification, transcription
+# Public Data Desk Examples: SEC EDGAR, Financial Data, Jobs, Contacts and MCP
 
-## Hosted MCP servers for AI agents (no install)
+Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one of two paths:
 
-Two hosted **Streamable HTTP** MCP servers by **Public Data Desk**. Both answer `initialize` and offer a free tool with no key, so you can try them before paying. Paid tools cost $0.01–$0.05 per call via **x402** (Solana USDC) or a prepaid API key.
-
-| Server | What it does | Live site | MCP endpoint | Free tool |
-| --- | --- | --- | --- | --- |
-| **FilingPulse** | SEC EDGAR Form 4 insider trades, cluster-buy conviction scores, 8-K material events, SC 13D/13G activist stakes | https://filingpulse-api-0s4g.onrender.com | `https://filingpulse-api-0s4g.onrender.com/mcp` | `get_free_sample` |
-| **PolyEdge** | Live Polymarket arbitrage & mispricing baskets from real order books, 24h movers, volume spikes, per-market edge | https://polyedge-4m8z.onrender.com | `https://polyedge-4m8z.onrender.com/mcp` | `get_free_polymarket_snapshot` |
-
-**Cursor / VS Code / Claude Code (`mcp.json`), remote URL:**
-
-```json
-{
-  "mcpServers": {
-    "filingpulse": { "url": "https://filingpulse-api-0s4g.onrender.com/mcp" },
-    "polyedge": { "url": "https://polyedge-4m8z.onrender.com/mcp" }
-  }
-}
-```
-
-**Claude Desktop** (stdio-only clients via `mcp-remote`):
-
-```json
-{
-  "mcpServers": {
-    "filingpulse": { "command": "npx", "args": ["-y", "mcp-remote", "https://filingpulse-api-0s4g.onrender.com/mcp"] },
-    "polyedge": { "command": "npx", "args": ["-y", "mcp-remote", "https://polyedge-4m8z.onrender.com/mcp"] }
-  }
-}
-```
-
-**Claude Code CLI:**
-
-```bash
-claude mcp add --transport http filingpulse https://filingpulse-api-0s4g.onrender.com/mcp
-claude mcp add --transport http polyedge https://polyedge-4m8z.onrender.com/mcp
-```
-
-**Try the free tools from a terminal:**
-
-```bash
-curl -X POST https://filingpulse-api-0s4g.onrender.com/mcp -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_free_sample","arguments":{}}}'
-
-curl -X POST https://polyedge-4m8z.onrender.com/mcp -H "Content-Type: application/json" \
-  -H "Accept: application/json, text/event-stream" \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_free_polymarket_snapshot","arguments":{}}}'
-```
-
-To use paid tools with a key, add `"headers": { "X-API-Key": "<your key>" }` to the server entry.
-
-- **FilingPulse pricing:** $0.01–$0.05 per call (x402), or monthly keys: Starter $29, Pro $79, Quant $199 ([pricing JSON](https://filingpulse-api-0s4g.onrender.com/v1/pricing)). Also: [$39 n8n Pro Pack](https://filingpulse-api-0s4g.onrender.com/packs/n8n-pro). Docs: [filingpulse/](filingpulse/).
-- **PolyEdge pricing:** $0.01–$0.02 per call (x402), or PolyEdge Pro: $19 USDC / 30 days, $49 USDC / 90 days ([Get Pro](https://polyedge-4m8z.onrender.com/#pro)). Docs: [polyedge/](polyedge/).
-- Source for both servers is in this repo: [filingpulse/src/](filingpulse/src/) (HTTP + stdio MCP) and [polyedge/src/](polyedge/src/).
-
-### Glama listings
-
-Both servers are listed on Glama, where you can browse their tools, see the quality score and test them online with the MCP Inspector:
-
-- [FilingPulse Live MCP (Public Data Desk) on Glama](https://glama.ai/mcp/connectors/com.onrender.filingpulse-api-0s4g/filing-pulse-live-mcp-public-data-desk)
-- [PolyEdge Live MCP (Public Data Desk) on Glama](https://glama.ai/mcp/connectors/com.onrender.polyedge-4m8z/poly-edge-live-mcp-public-data-desk)
-
-Informational and research use only; nothing returned is financial or investment advice.
+- [**Hosted Apify Actors**](#hosted-apify-actors-instant-run-pay-per-event): available 24/7, no installation needed, with copy-paste `curl`, Node.js and Python examples.
+- [**Local stdio MCP server**](#local-stdio-mcp-server): connect Cursor, Claude Desktop or Claude Code to SEC filings, prediction markets, crypto and DeFi data.
 
 ---
 
-## Apify Actor examples
+## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
-Ready-to-run **Python, Node.js, n8n workflow and MCP config** examples for five Apify Actors built by **Public Data Desk**. Each folder has copy-paste code that runs an Actor through the Apify API and prints structured results, so you can plug public data into scripts, automations and AI agents in a few minutes.
+Run any Actor in your browser on Apify or call it through the Apify API. Export results as JSON, CSV or Excel. Billing is per event through your Apify account, with credit-card payment and no crypto wallet required.
 
-These examples call paid Actors from our own portfolio on Apify Store (pay per result). All Actors: [apify.com/alaska-offgrid](https://apify.com/alaska-offgrid).
+| Actor | What you get | Price per 1,000 results | Examples |
+| --- | --- | --- | --- |
+| [SEC EDGAR Filings Monitor](https://apify.com/alaska-offgrid/sec-edgar-filings-monitor) | Form 4 insider buys/sells, decoded 8-K events, 10-K/10-Q filings and key XBRL financials | $5 | [sec-edgar-filings-monitor/](sec-edgar-filings-monitor/) |
+| [SEC 13F Hedge Fund Holdings](https://apify.com/alaska-offgrid/sec-13f-holdings-tracker) | Institutional buys, sells and quarter-over-quarter position changes | $3 | Apify |
+| [SEC XBRL Financials API](https://apify.com/alaska-offgrid/sec-xbrl-company-fundamentals) | Income statements, balance sheets and cash flow statements | $5 | Apify |
+| [SEC Form D Startup Funding Leads](https://apify.com/alaska-offgrid/sec-form-d-funding-monitor) | Startup funding rounds, amounts raised and officer names | $15 | Apify |
+| [Shopify Product & Price Monitor](https://apify.com/alaska-offgrid/shopify-products-price-monitor) | Product variants, prices and stock availability | $1.50 | Apify |
+| [Website Email & Contact Scraper](https://apify.com/alaska-offgrid/website-contact-finder) | Public business emails checked against domain MX records, phones and social profiles | $3 | [website-contact-finder/](website-contact-finder/) |
+| [Greenhouse, Lever & Ashby 7-ATS Job Monitor](https://apify.com/alaska-offgrid/career-site-jobs-monitor) | Open jobs, salaries and new-job monitoring across seven applicant tracking systems | $1.50 | [career-site-jobs-monitor/](career-site-jobs-monitor/) |
+| [Website to Markdown for AI & RAG](https://apify.com/alaska-offgrid/web-page-to-markdown) | Clean Markdown and text chunks for AI and RAG pipelines | $1 | Apify |
+| [Email Verifier & List Cleaner](https://apify.com/alaska-offgrid/email-list-cleaner) | Verdict, score and reasons per email: syntax, MX, disposable, role, typos, duplicates | $0.80 | [email-list-cleaner/](email-list-cleaner/) |
+| [Audio Transcription: Video/MP3/Podcast to Text](https://apify.com/alaska-offgrid/podcast-audio-transcriber) | Whisper transcripts with timestamps, SRT/VTT and podcast RSS monitoring | See Actor page | [podcast-audio-transcriber/](podcast-audio-transcriber/) |
 
-| Actor | What it returns | Examples |
-| --- | --- | --- |
-| [SEC EDGAR Filings & Insider Trading Scraper](https://apify.com/alaska-offgrid/sec-edgar-filings-monitor) | Form 4 insider trades parsed from ownership XML, 10-K/10-Q/8-K filings, decoded 8-K items, key XBRL financials | [sec-edgar-filings-monitor/](sec-edgar-filings-monitor/) |
-| [Greenhouse, Lever & Ashby Jobs Scraper](https://apify.com/alaska-offgrid/career-site-jobs-monitor) | Open jobs from company career sites (7 ATS platforms), salaries, new-job monitor mode | [career-site-jobs-monitor/](career-site-jobs-monitor/) |
-| [Contact Details Scraper & Email Extractor](https://apify.com/alaska-offgrid/website-contact-finder) | Public business emails, phones and socials from company websites, MX-checked | [website-contact-finder/](website-contact-finder/) |
-| [Email Verifier & List Cleaner](https://apify.com/alaska-offgrid/email-list-cleaner) | Verdict, score and reasons per email: syntax, MX, disposable, role, typos, duplicates | [email-list-cleaner/](email-list-cleaner/) |
-| [Audio Transcription: Video/MP3/Podcast to Text](https://apify.com/alaska-offgrid/podcast-audio-transcriber) | Whisper transcripts with timestamps, SRT/VTT, podcast RSS monitoring | [podcast-audio-transcriber/](podcast-audio-transcriber/) |
+Prices are for returned results; a small Actor start fee also applies to most Actors. Check each Actor's page for current pricing and its input schema. [Browse all Public Data Desk Actors](https://apify.com/alaska-offgrid).
 
-## Quick start
+### Quick start
 
 1. Create a free Apify account and copy your API token from **Apify Console > Settings > API & Integrations**.
-2. `export APIFY_TOKEN=...`
-3. Python: `pip install apify-client && python sec-edgar-filings-monitor/python/quickstart.py`
-4. Node.js: `npm install apify-client && node sec-edgar-filings-monitor/node/quickstart.mjs`
-5. n8n: **Workflows > Import from File**, pick a `n8n/workflow.json`, then attach an n8n **Header Auth** credential (name `Authorization`, value `Bearer <YOUR_APIFY_TOKEN>`) to the **Run Apify Actor** node.
+2. Set it in your terminal:
 
-## AI agents and MCP
+```bash
+export APIFY_TOKEN="YOUR_APIFY_TOKEN"
+```
 
-Expose all five Actors as tools through the hosted Apify MCP server: [`mcp/all-actors-mcp-config.json`](mcp/all-actors-mcp-config.json).
+3. Choose one of the examples below. Each one returns the two most recent Apple (AAPL) Form 4 filings. The ready-to-run files are in [`examples/`](examples/) and need no third-party packages.
+
+#### curl
+
+```bash
+curl --fail-with-body --silent --show-error -X POST \
+  "https://api.apify.com/v2/acts/alaska-offgrid~sec-edgar-filings-monitor/run-sync-get-dataset-items?maxItems=2&maxTotalChargeUsd=0.10&clean=true" \
+  -H "Authorization: Bearer $APIFY_TOKEN" \
+  -H "Content-Type: application/json" \
+  --data '{"tickers":["AAPL"],"formTypes":["4"],"maxFilingsPerCompany":2,"parseForm4Transactions":true,"includeKeyFinancials":false}'
+```
+
+Or run `bash examples/apify-quickstart.sh`.
+
+#### Node.js (18+)
+
+```bash
+node examples/apify-quickstart.mjs --dry-run   # show the request without running the Actor
+node examples/apify-quickstart.mjs             # run the Actor and print JSON results
+```
+
+#### Python (3.9+)
+
+```bash
+python3 examples/apify_quickstart.py --dry-run
+python3 examples/apify_quickstart.py
+```
+
+The Node.js and Python scripts start an asynchronous run, wait for it to finish and print the dataset. To run another Actor, pass its name and an input matching its input schema:
+
+```bash
+python3 examples/apify_quickstart.py --actor email-list-cleaner \
+  --input '{"emails":["hello@example.com"]}' --limit 10
+
+node examples/apify-quickstart.mjs --actor email-list-cleaner \
+  --input '{"emails":["hello@example.com"]}' --limit 10
+```
+
+Both scripts default to a maximum charge of $0.10 per run; change it with `--max-charge`.
+
+### Apify SDK, n8n and automation examples
+
+The five Actor folders linked above also contain Python and Node.js examples built with the official Apify SDKs, n8n workflows and MCP configs:
+
+- Python: `pip install apify-client && python sec-edgar-filings-monitor/python/quickstart.py`
+- Node.js: `npm install apify-client && node sec-edgar-filings-monitor/node/quickstart.mjs`
+- n8n: **Workflows > Import from File**, pick an Actor folder's `n8n/workflow.json`, then attach an n8n **Header Auth** credential (name `Authorization`, value `Bearer <YOUR_APIFY_TOKEN>`) to the **Run Apify Actor** node.
+- More workflows and a Python CLI with JSON and CSV export: [n8n-workflows/](n8n-workflows/).
+
+### Use Apify Actors from AI agents
+
+To give an AI agent the hosted Actors as tools, use the Apify MCP server ([`mcp/all-actors-mcp-config.json`](mcp/all-actors-mcp-config.json)):
 
 ```json
 {
@@ -104,7 +99,58 @@ Expose all five Actors as tools through the hosted Apify MCP server: [`mcp/all-a
 }
 ```
 
-Then ask your agent things like "Show me the latest Form 4 insider sales at NVDA" or "Which engineering jobs did Stripe post this week?".
+Then ask your agent things like "Show me the latest Form 4 insider sales at NVDA" or "Which engineering jobs did Stripe post this week?". Local stdio MCP configs for the same Actors are in [`n8n-workflows/mcp/`](n8n-workflows/mcp/).
+
+---
+
+## Local stdio MCP server
+
+[`public-data-desk-x402`](https://github.com/Git2TheChoppa/public-data-desk-x402) includes a local stdio MCP server for SEC filings, prediction markets, crypto, DeFi and on-chain intelligence. It starts without any environment variables or API keys. Searching its bundled catalog is free and works offline.
+
+Requirements: [Node.js](https://nodejs.org/) 18 or newer and Git.
+
+```bash
+git clone https://github.com/Git2TheChoppa/public-data-desk-x402.git
+cd public-data-desk-x402/mcp
+npm ci
+npm run build
+```
+
+**Cursor** (`~/.cursor/mcp.json` or `.cursor/mcp.json`) and **Claude Desktop** (`claude_desktop_config.json`). Replace the path with the absolute path to your clone. The same config is in [`mcp/local-stdio-mcp-config.json`](mcp/local-stdio-mcp-config.json).
+
+```json
+{
+  "mcpServers": {
+    "public-data-desk-x402": {
+      "command": "node",
+      "args": ["/absolute/path/to/public-data-desk-x402/mcp/dist/src/index.js"]
+    }
+  }
+}
+```
+
+**Claude Code CLI:**
+
+```bash
+claude mcp add public-data-desk-x402 -- node /absolute/path/to/public-data-desk-x402/mcp/dist/src/index.js
+```
+
+| Tool | Purpose |
+| --- | --- |
+| `search_endpoints` | Free search of the bundled catalog by `query`, `category`, `max_price_usdc` and `limit`. |
+| `call_x402_endpoint` | Call an endpoint URL returned by the search. Without `payment_signature`, it returns the payment requirements. With a user-approved x402 payment signature (Base USDC), it retrieves data. |
+
+If a hosted endpoint is unavailable, the local server still starts and searches its catalog. For a paid attempt on a supported endpoint, it automatically returns a simplified snapshot from public upstream APIs without settling the payment. This fallback does not cover every endpoint. For always-on data extraction, use the [hosted Apify Actors](#hosted-apify-actors-instant-run-pay-per-event).
+
+Try the local server from the root of this examples repository (Node.js 18+). This only searches and requests a free payment quote:
+
+```bash
+node examples/local-mcp.mjs /absolute/path/to/public-data-desk-x402 "stablecoin"
+```
+
+Docker instructions are in the [MCP server documentation](https://github.com/Git2TheChoppa/public-data-desk-x402#copy-paste-setup). FilingPulse also ships its own stdio MCP adapter; see [filingpulse/README.md](filingpulse/README.md).
+
+---
 
 ## Example: SEC Form 4 insider trade row
 
@@ -128,18 +174,28 @@ Then ask your agent things like "Show me the latest Form 4 insider sales at NVDA
 }
 ```
 
+## Hosted x402 endpoints (optional, pay per call)
+
+These are separate **hosted x402 endpoints** on Render for users who want to pay per call in USDC. They are not required for the Apify or local MCP quickstarts above. Their availability depends on Render: during free-tier suspensions they return **HTTP 503**. If that happens, use the Apify Actors for data, or the local stdio MCP server for discovery and supported upstream fallbacks.
+
+| Hosted x402 service | What it does | Hosted x402 MCP endpoint | x402 discovery |
+| --- | --- | --- | --- |
+| **FilingPulse** | SEC EDGAR Form 4 insider trades, cluster-buy conviction scores, 8-K events and SC 13D/13G stakes | `https://filingpulse-api-0s4g.onrender.com/mcp` | [FilingPulse x402](https://filingpulse-api-0s4g.onrender.com/.well-known/x402) |
+| **PolyEdge** | Polymarket arbitrage and mispricing baskets, 24h movers and volume spikes | `https://polyedge-4m8z.onrender.com/mcp` | [PolyEdge x402](https://polyedge-4m8z.onrender.com/.well-known/x402) |
+| **SwarmDesk** | Marketplace for long-running tasks with USDC bounties | `https://swarmdesk.onrender.com/mcp` | [SwarmDesk x402](https://swarmdesk.onrender.com/.well-known/x402) |
+
+These hosted x402 services support **x402 v2** (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) with **Base Mainnet USDC (`eip155:8453`)** and **Solana Mainnet USDC**, plus `extensions.bazaar` discovery.
+
+- **FilingPulse:** $0.01–$0.05 per call, or prepaid API keys. Source: [filingpulse/](filingpulse/).
+- **PolyEdge:** $0.01–$0.02 per call, or PolyEdge Pro. Source: [polyedge/](polyedge/).
+- **SwarmDesk:** source in [swarmdesk/](swarmdesk/).
+- The remaining `*-intel/` directories contain source code for additional hosted x402 data APIs, listed in the [`public-data-desk-x402` catalog](https://github.com/Git2TheChoppa/public-data-desk-x402/blob/main/catalog.json).
+
 ## Notes
 
-- Synchronous API calls are capped at about 5 minutes by Apify; use async runs for long transcription or large lists.
+- Synchronous Apify API calls are capped at about 5 minutes by Apify; use the asynchronous Python or Node.js examples for long transcription or large lists.
 - Respect the terms of the data sources and applicable privacy laws (for example when emailing business contacts).
-- Issues and feature requests: open an issue in this repo.
+- Informational and research use only; nothing returned is financial or investment advice.
+- Issues and feature requests: open an issue in this repo, or contact Public Data Desk at `hello@publicdatadesk.com`.
 
-MIT licensed. Built by Public Data Desk.
-
-## x402 Base USDC & Solana USDC Pay-Per-Call Endpoints
-
-All three hosted Public Data Desk services support **x402 v2** (`PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`) with **Base Mainnet USDC (`eip155:8453`)** and **Solana Mainnet USDC** plus `extensions.bazaar` discovery and `/.well-known/x402`:
-
-- **FilingPulse**: `https://filingpulse-api-0s4g.onrender.com/.well-known/x402`
-- **PolyEdge**: `https://polyedge-4m8z.onrender.com/.well-known/x402`
-- **SwarmDesk**: `https://swarmdesk.onrender.com/.well-known/x402`
+MIT licensed. Built by **Public Data Desk**.

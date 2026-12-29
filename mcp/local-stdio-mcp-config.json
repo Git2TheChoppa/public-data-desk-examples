@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "public-data-desk-x402": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/public-data-desk-x402/mcp/dist/src/index.js"
+      ]
+    }
+  }
+}
