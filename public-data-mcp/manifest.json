@@ -1,0 +1,90 @@
+{
+  "manifest_version": "0.3",
+  "name": "public-data-desk",
+  "display_name": "Public Data Desk",
+  "version": "1.0.0",
+  "description": "Search US federal contracts, grants, healthcare providers, and other public data.",
+  "long_description": "Free searches of SAM.gov, Grants.gov, USAspending, and the CMS NPI Registry, plus optional paid Public Data Desk tools on Apify.",
+  "author": {
+    "name": "Public Data Desk"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Git2TheChoppa/public-data-desk-examples"
+  },
+  "homepage": "https://github.com/Git2TheChoppa/public-data-desk-examples/tree/main/public-data-mcp",
+  "documentation": "https://github.com/Git2TheChoppa/public-data-desk-examples/tree/main/public-data-mcp",
+  "license": "MIT",
+  "keywords": [
+    "public data",
+    "government contracts",
+    "grants",
+    "healthcare",
+    "NPI",
+    "MCP"
+  ],
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.mjs",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.mjs"
+      ],
+      "env": {
+        "APIFY_TOKEN": "${user_config.apify_token}",
+        "SAM_API_KEY": "${user_config.sam_api_key}"
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "search_federal_contracts_grants",
+      "description": "Free search of US federal contracts, grants, and awards."
+    },
+    {
+      "name": "search_healthcare_providers",
+      "description": "Free search of the CMS NPI healthcare provider registry."
+    },
+    {
+      "name": "list_paid_data_tools",
+      "description": "List optional paid Public Data Desk tools and prices."
+    },
+    {
+      "name": "run_paid_data_tool",
+      "description": "Run an approved paid extraction using your own Apify account."
+    },
+    {
+      "name": "get_data_run",
+      "description": "Retrieve results from an existing hosted run."
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=18.0.0"
+    }
+  },
+  "user_config": {
+    "apify_token": {
+      "type": "string",
+      "title": "Apify API token",
+      "description": "Optional. Only needed for the paid hosted tools.",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    },
+    "sam_api_key": {
+      "type": "string",
+      "title": "SAM.gov API key",
+      "description": "Optional. Federal contract search works without a key.",
+      "required": false,
+      "sensitive": true,
+      "default": ""
+    }
+  }
+}

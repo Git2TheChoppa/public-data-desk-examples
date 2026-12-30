@@ -7,6 +7,10 @@ Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one 
 
 ---
 
+## New: free federal contracts, grants, and healthcare provider search
+
+[Public Data Desk MCP](public-data-mcp/) searches SAM.gov, Grants.gov, USAspending, and the CMS NPI Registry for free, with no account required. It also gives AI assistants access to our hosted pay-per-result data tools. [Download the installable extension](https://github.com/Git2TheChoppa/public-data-desk-examples/releases/download/public-data-mcp-v1.0.0/public-data-desk-mcp.mcpb).
+
 ## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
 Run any Actor in your browser on Apify or call it through the Apify API. Export results as JSON, CSV or Excel. Billing is per event through your Apify account, with credit-card payment and no crypto wallet required.

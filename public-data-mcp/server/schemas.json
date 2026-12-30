@@ -1,0 +1,222 @@
+{
+  "federal": {
+    "type": "object",
+    "properties": {
+      "sources": {
+        "type": "array",
+        "description": "SAM.gov contract opportunities, Grants.gov grant opportunities, and USAspending.gov awards. No key is needed for the default sources.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "sam_gov",
+            "grants_gov",
+            "usaspending"
+          ]
+        }
+      },
+      "keywords": {
+        "type": "array",
+        "description": "Leave empty to get the latest records across all topics. Add one or more keywords, such as construction, cybersecurity, or research. A record matching any keyword is included.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "naicsCode": {
+        "type": "string",
+        "description": "Optional comma-separated 2- to 6-digit NAICS codes or prefixes, for example 541512, 236220, or 23 for construction. Applies to SAM.gov and USAspending contracts."
+      },
+      "agency": {
+        "type": "string",
+        "description": "Optional agency name or abbreviation, for example Department of Defense, NASA, Veterans Affairs, or HHS. Separate multiple agencies with commas."
+      },
+      "setAside": {
+        "type": "array",
+        "description": "Limit contracts to one or more set-asides. Leave empty for all records. Grants are skipped when this filter is used because grants do not use contract set-asides.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "SBA",
+            "SBP",
+            "8A",
+            "8AN",
+            "HZC",
+            "HZS",
+            "SDVOSBC",
+            "SDVOSBS",
+            "WOSB",
+            "WOSBSS",
+            "EDWOSB",
+            "EDWOSBSS",
+            "ANY",
+            "LAS",
+            "IEE",
+            "ISBEE",
+            "BICiv",
+            "VSA",
+            "VSS"
+          ]
+        }
+      },
+      "postedWithinDays": {
+        "type": "integer",
+        "description": "Rolling number of days. The default returns records from the last 30 days, newest first. Set to 0 for no rolling limit.",
+        "minimum": 0,
+        "maximum": 3650
+      },
+      "postedSince": {
+        "type": "string",
+        "description": "Optional exact start date, for example 2026-12-01. Overrides the rolling number of days. For USAspending, this refers to the initial award date."
+      },
+      "maxResultsPerSource": {
+        "type": "integer",
+        "description": "Maximum results per source. Default 5, maximum 100.",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "stateCode": {
+        "type": "string",
+        "description": "Optional two-letter state code, such as VA or TX. Applies to SAM.gov and USAspending. Grants.gov opportunities have no single place of performance and are skipped when this filter is set."
+      },
+      "samActiveOnly": {
+        "type": "boolean",
+        "description": "Exclude SAM.gov and Grants.gov opportunities whose response deadline has passed, and inactive SAM.gov notices."
+      },
+      "samIncludeAwardNotices": {
+        "type": "boolean",
+        "description": "Off by default, so SAM.gov results focus on solicitations, sources sought, and other opportunities. Turn on to include SAM.gov award notices."
+      },
+      "samSort": {
+        "type": "string",
+        "description": "Sort matching SAM.gov records.",
+        "enum": [
+          "-modifiedDate",
+          "-relevance",
+          "responseDate"
+        ]
+      },
+      "includeDetails": {
+        "type": "boolean",
+        "description": "Retrieve Grants.gov funding details and include publicly listed contact information."
+      },
+      "grantsStatuses": {
+        "type": "array",
+        "description": "Filter Grants.gov listings by opportunity status.",
+        "items": {
+          "type": "string",
+          "enum": [
+            "posted",
+            "forecasted",
+            "closed",
+            "archived"
+          ]
+        }
+      },
+      "usaspendingAwardTypes": {
+        "type": "string",
+        "description": "Choose awarded federal contracts, awarded grants, or both.",
+        "enum": [
+          "contracts",
+          "grants",
+          "all"
+        ]
+      },
+      "usaspendingStartDate": {
+        "type": "string",
+        "description": "Optional start date in YYYY-MM-DD format. If blank, uses the posted-since filter or the last 30 days."
+      },
+      "usaspendingEndDate": {
+        "type": "string",
+        "description": "Optional end date in YYYY-MM-DD format. If blank, uses today."
+      },
+      "minAwardAmount": {
+        "type": "integer",
+        "description": "Optional minimum amount. For Grants.gov, applies to the newest matching grants after retrieving funding details. For SAM.gov, applies only when an award amount is published.",
+        "minimum": 0
+      }
+    },
+    "additionalProperties": false
+  },
+  "healthcare": {
+    "type": "object",
+    "properties": {
+      "states": {
+        "type": "array",
+        "description": "One or more two-letter US state or territory codes, such as AK, TX, or CA. Results are limited to providers with a practice location in the selected state.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "taxonomies": {
+        "type": "array",
+        "description": "Healthcare specialty used by the CMS NPI Registry. Examples: Cardiovascular Disease, Dentist, Family Medicine, Dermatology, or Clinic/Center. Cardiology and Cardiologists are also supported. Leave empty for all specialties.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "enumerationType": {
+        "type": "string",
+        "description": "Choose ALL for both individual practitioners and organizations, NPI-1 for individual clinicians (doctors, dentists, NPs), or NPI-2 for organizations (clinics, hospitals, labs, group practices with authorized official contacts).",
+        "enum": [
+          "ALL",
+          "NPI-1",
+          "NPI-2"
+        ]
+      },
+      "cities": {
+        "type": "array",
+        "description": "Optional city names, such as Anchorage or Fairbanks. Use a trailing * for a prefix search, for example Anchor*.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "postalCodes": {
+        "type": "array",
+        "description": "Optional 5-digit ZIP codes or prefixes with * wildcard (e.g., 78701, 9021*). Great for high-volume extraction beyond the 1,200-record CMS single-query cap.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "organizationNames": {
+        "type": "array",
+        "description": "Search specific clinic, hospital, or practice names (supports * wildcard, e.g., Mayo Clinic*).",
+        "items": {
+          "type": "string"
+        }
+      },
+      "name": {
+        "type": "string",
+        "description": "Optional full or partial name of an individual provider or organization. Examples: Jane Smith, Smith, or Alaska Heart*. Use the more specific first name, last name, or organization fields below for exact searches."
+      },
+      "firstName": {
+        "type": "string",
+        "description": "Optional first name filter for NPI-1 individual providers (supports * wildcard)."
+      },
+      "lastName": {
+        "type": "string",
+        "description": "Optional last name filter for NPI-1 individual providers (supports * wildcard)."
+      },
+      "npiNumbers": {
+        "type": "array",
+        "description": "Look up or enrich specific 10-digit NPI numbers directly. When provided, only these NPIs are fetched.",
+        "items": {
+          "type": "string"
+        }
+      },
+      "maxResults": {
+        "type": "integer",
+        "description": "Maximum provider records. Default 10, maximum 100.",
+        "minimum": 1,
+        "maximum": 100
+      },
+      "onlyActive": {
+        "type": "boolean",
+        "description": "Exclude deactivated NPI records (status != A)."
+      },
+      "requirePhone": {
+        "type": "boolean",
+        "description": "Only return providers that have a practice, mailing, or authorized official phone number."
+      }
+    },
+    "additionalProperties": false
+  }
+}

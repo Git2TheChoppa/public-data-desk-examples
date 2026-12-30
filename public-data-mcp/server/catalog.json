@@ -1,0 +1,2601 @@
+{
+  "academic-paper-search": {
+    "title": "Academic Paper Search: arXiv, PubMed, Crossref & PDFs",
+    "description": "Search scholarly papers across Crossref, arXiv, Europe PMC (PubMed), and optional OpenAlex in one run. Returns DOI-deduplicated records with abstracts, citation counts, open-access PDF links (Unpaywall), BibTeX, and new-paper monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/academic-paper-search",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "paper": 0.004
+    },
+    "required": [
+      "queries"
+    ],
+    "example": {
+      "queries": [
+        "retrieval augmented generation"
+      ],
+      "maxResultsPerQuery": 20,
+      "yearFrom": 2024
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "queries": {
+          "type": "array",
+          "description": "Topics, keywords or paper titles, one per line. Each query searches all selected sources.",
+          "items": {}
+        },
+        "sources": {
+          "type": "array",
+          "description": "Which open scholarly APIs to search. OpenAlex is added automatically when you provide an OpenAlex API key.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "crossref",
+              "arxiv",
+              "europepmc"
+            ]
+          }
+        },
+        "maxResultsPerQuery": {
+          "type": "integer",
+          "description": "How many results to request from each source for each query (before dedupe)."
+        },
+        "yearFrom": {
+          "type": "integer",
+          "description": "Optional earliest publication year."
+        },
+        "yearTo": {
+          "type": "integer",
+          "description": "Optional latest publication year."
+        },
+        "openAccessOnly": {
+          "type": "boolean",
+          "description": "Keep only papers with an open-access full-text version."
+        },
+        "requireAbstract": {
+          "type": "boolean",
+          "description": "Drop records that have no abstract (useful for RAG and summarization)."
+        },
+        "minCitations": {
+          "type": "integer",
+          "description": "Drop papers cited fewer times (preprints often have no count yet)."
+        },
+        "findOpenAccessPdf": {
+          "type": "boolean",
+          "description": "Looks up each DOI in Unpaywall to add an open-access PDF or landing page link."
+        },
+        "openAlexApiKey": {
+          "type": "string",
+          "description": "Optional API key from openalex.org/settings/api. Adds OpenAlex (250M+ works) as a fourth source."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per unique paper returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new items. Schedule it daily or hourly."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "app-store-keyword-rank-tracker": {
+    "title": "App Store Keyword Rank Tracker: iOS ASO Rankings by Country",
+    "description": "Track iOS App Store keyword rankings across any country storefront. Returns one row per app, keyword, and country with current rank, rank change since last run, top competitors, rating counts, and keyword competitiveness score. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/app-store-keyword-rank-tracker",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "ranking": 0.0015
+    },
+    "required": [
+      "apps",
+      "keywords"
+    ],
+    "example": {
+      "apps": [
+        "https://apps.apple.com/us/app/duolingo-language-lessons/id570060128"
+      ],
+      "keywords": [
+        "learn spanish",
+        "language learning"
+      ],
+      "countries": [
+        "us",
+        "gb"
+      ]
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "description": "App Store URLs, numeric app ids (for example 284882215) or bundle ids (com.facebook.Facebook), one per line.",
+          "items": {}
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Search terms to check, one per line. Every app is ranked for every keyword.",
+          "items": {}
+        },
+        "countries": {
+          "type": "array",
+          "description": "Two-letter country codes such as us, gb, de, fr, jp, br. Every keyword is searched in every country.",
+          "items": {}
+        },
+        "searchDepth": {
+          "type": "integer",
+          "description": "Number of search results checked per keyword. Apple returns at most 200. An app outside this depth has rank null."
+        },
+        "topResultsToInclude": {
+          "type": "integer",
+          "description": "Adds the top apps for each keyword (name, developer, rating count) so you can see who you are up against. 0 turns it off."
+        },
+        "onlyChanges": {
+          "type": "boolean",
+          "description": "Returns a row only when the rank differs from your previous run (moved up or down, entered or dropped out of the results). Ranks are always remembered per monitor ID, so schedule the actor daily and read the change field."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this tracker. Different IDs keep separate rank histories."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops returning rows after this many. 0 means no limit."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "apple-app-store-reviews-monitor": {
+    "title": "App Store & Google Play Reviews Scraper: Sentiment & Monitor",
+    "description": "Extract Apple App Store and Google Play reviews and app metadata in one run. Includes ratings, review text, sentiment, 13 topic tags, bug and feature-request flags, per-version stats, rating-drop alerts, and new-review monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/apple-app-store-reviews-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "result": 0.00015
+    },
+    "required": [],
+    "example": {
+      "apps": [
+        "com.duolingo",
+        "ios:570060128"
+      ],
+      "stores": [
+        "google_play",
+        "app_store"
+      ],
+      "countries": [
+        "us"
+      ],
+      "reviewsPerApp": 50
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "apps": {
+          "type": "array",
+          "description": "One app per line. Accepts Google Play package names (com.duolingo) or Play URLs, App Store numeric IDs (570060128), ios:ID, App Store URLs, bundle IDs, or app names (\"Duolingo\"). A bare package or bundle ID is looked up in both stores.",
+          "items": {}
+        },
+        "searchTerms": {
+          "type": "array",
+          "description": "Find apps by keyword in each selected store, e.g. \"habit tracker\". Useful for competitor and category research.",
+          "items": {}
+        },
+        "appsPerSearchTerm": {
+          "type": "integer",
+          "description": "How many top search results to take from each store for each search term."
+        },
+        "stores": {
+          "type": "array",
+          "description": "Which stores to read: google_play, app_store, or both. If left empty, the App Store is read (as before), plus Google Play whenever an app is given as a Play URL or gp:package. Explicit Google Play inputs are never skipped.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "google_play",
+              "app_store"
+            ]
+          }
+        },
+        "countries": {
+          "type": "array",
+          "description": "Two-letter storefront codes, e.g. us, gb, de, br, in. Each app is read in every country.",
+          "items": {}
+        },
+        "language": {
+          "type": "string",
+          "description": "Language code for Google Play reviews and details, e.g. en, de, es, pt, ja. The App Store feed is per country."
+        },
+        "reviewsPerApp": {
+          "type": "integer",
+          "description": "Maximum reviews returned per app per store per country after filters. 0 returns only app records. Apple's public feed holds about the latest 500 reviews per app per country."
+        },
+        "sortBy": {
+          "type": "string",
+          "description": "Order in which reviews are fetched. mostrecent and mosthelpful are kept for older App Store inputs.",
+          "enum": [
+            "newest",
+            "relevant",
+            "rating",
+            "mostrecent",
+            "mosthelpful"
+          ]
+        },
+        "minRating": {
+          "type": "integer",
+          "description": "Keep only reviews with at least this many stars. Set min and max to 1 or 2 to watch complaints."
+        },
+        "maxRating": {
+          "type": "integer",
+          "description": "Keep only reviews with at most this many stars."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Keep only reviews whose text or title contains at least one of these words (case-insensitive).",
+          "items": {}
+        },
+        "topics": {
+          "type": "array",
+          "description": "Keep only reviews tagged with at least one of these topics.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "crash",
+              "bug",
+              "login",
+              "performance",
+              "ads",
+              "pricing",
+              "privacy",
+              "design",
+              "feature_request",
+              "support",
+              "notifications",
+              "sync",
+              "update"
+            ]
+          }
+        },
+        "reviewsWithinDays": {
+          "type": "integer",
+          "description": "Drop reviews older than this many days. Leave empty for no date limit."
+        },
+        "onlyWithoutDeveloperReply": {
+          "type": "boolean",
+          "description": "Keep only Google Play reviews the developer has not replied to."
+        },
+        "includeAppInfo": {
+          "type": "boolean",
+          "description": "Add one app record per app, store and country with ratings, rating histogram, installs, version and review statistics."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Include the full store description in app records."
+        },
+        "ratingDropThreshold": {
+          "type": "number",
+          "description": "ratingDropAlert is true when the average of the last 30 days of fetched reviews is at least this far below the previous 60 days (needs 10+ reviews in each window)."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Schedule the actor and return only reviews not seen in earlier runs with the same monitor ID. App records are returned only on the first run or when the rating or version changed."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of the saved state for monitor mode. Use different IDs for different watch lists."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns no reviews."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Hard cap on all returned records (apps and reviews). 0 or empty means no cap. Default 200."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "career-site-jobs-monitor": {
+    "title": "Greenhouse, Lever & Ashby Jobs Scraper: 7-ATS Job Monitor",
+    "description": "Extract open jobs across 7 major ATS platforms (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Personio) from company names, domains, or board URLs. Returns normalized titles, locations, remote flags, salaries, descriptions, and monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/career-site-jobs-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "job": 0.0015
+    },
+    "required": [
+      "companies"
+    ],
+    "example": {
+      "companies": [
+        "stripe",
+        "https://jobs.lever.co/spotify",
+        "ramp.com",
+        "workable:huggingface"
+      ],
+      "maxItems": 50,
+      "maxItemsPerCompany": 15
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "companies": {
+          "type": "array",
+          "description": "One per line. Any of: company name (Stripe), website domain (ramp.com), careers page URL (https://www.notion.so/careers), ATS board URL (https://jobs.lever.co/spotify), or explicit ats:slug (greenhouse:stripe, lever:spotify, ashby:ramp, workable:huggingface, smartrecruiters:BoschGroup, recruitee:bunq, personio:personio).",
+          "items": {}
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Keep jobs whose title contains ANY of these (case-insensitive). Leave empty for all jobs.",
+          "items": {}
+        },
+        "excludeKeywords": {
+          "type": "array",
+          "description": "Drop jobs whose title contains any of these, for example intern or senior. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "searchInDescription": {
+          "type": "boolean",
+          "description": "Match keywords against the job description too, not just the title."
+        },
+        "locations": {
+          "type": "array",
+          "description": "Keep jobs whose location contains ANY of these (city, state, country, or 'remote'). Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "remoteOnly": {
+          "type": "boolean",
+          "description": "Keep only jobs marked remote by the ATS or with Remote in the location."
+        },
+        "departments": {
+          "type": "array",
+          "description": "Keep jobs whose department or team contains ANY of these, for example Engineering or Sales. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "postedWithinDays": {
+          "type": "integer",
+          "description": "Only jobs posted in the last N days. Leave empty for no date limit."
+        },
+        "onlyNewJobs": {
+          "type": "boolean",
+          "description": "Remembers every job seen per company and returns only jobs that appeared since the previous run. Schedule it daily for a hiring-signal feed."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate list you monitor."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first run for a company only records a baseline and returns nothing for it."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stop after this many jobs in total. 0 or empty means no limit."
+        },
+        "maxItemsPerCompany": {
+          "type": "integer",
+          "description": "0 or empty means no limit. Newest jobs come first."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Adds the job description as clean plain text to every row. Turn off for smaller rows when you only need titles and links."
+        },
+        "descriptionMaxChars": {
+          "type": "integer",
+          "description": "Cuts each description to this many characters. 0 means the full text."
+        },
+        "includeDescriptionHtml": {
+          "type": "boolean",
+          "description": "Add the original HTML description (bigger output)."
+        },
+        "atsPlatforms": {
+          "type": "array",
+          "description": "Restrict detection to some platforms. Leave empty for all.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "greenhouse",
+              "lever",
+              "ashby",
+              "workable",
+              "smartrecruiters",
+              "recruitee",
+              "personio"
+            ]
+          }
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Parallel HTTP requests. The default is polite and fast."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "dataset-merge-dedupe-clean": {
+    "title": "Dataset Merge, Dedupe & Clean: Apify, JSON & CSV ETL",
+    "description": "Merge Apify datasets, remote JSON/JSONL/CSV URLs, or inline rows into one clean table. Deduplicate on custom fields with URL/email normalization, fill missing gaps from duplicates, flatten nested objects, and export CSV/XLSX. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/dataset-merge-dedupe-clean",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "row": 0.0003
+    },
+    "required": [],
+    "example": {
+      "rows": [
+        {
+          "email": "Ann@Example.com",
+          "name": "Ann Lee"
+        },
+        {
+          "email": "ann@example.com",
+          "city": "Austin"
+        }
+      ],
+      "dedupeFields": [
+        "email"
+      ],
+      "fillGapsFromDuplicates": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "datasetIds": {
+          "type": "array",
+          "description": "Apify datasets to merge, picked from your account or given as dataset IDs, in this order. Their rows are merged first to last. Leave empty if you use files or rows.",
+          "items": {}
+        },
+        "fileUrls": {
+          "type": "array",
+          "description": "Public links to .json, .jsonl or .csv files, one per line, up to 60 MB each. A JSON file can be a list of objects or an object holding a list under items, data, results, rows or records.",
+          "items": {}
+        },
+        "rows": {
+          "type": "array",
+          "description": "A JSON array of objects to include, for quick tests or small lists from an agent, for example [{\"email\":\"a@x.com\",\"name\":\"A\"}].",
+          "items": {}
+        },
+        "dedupeFields": {
+          "type": "array",
+          "description": "Rows with the same values in these fields are duplicates, for example email or url. Use a dot for nested fields, like owner.id. Empty means a row is a duplicate only if every field matches. Rows where all these fields are empty are never merged.",
+          "items": {}
+        },
+        "caseInsensitive": {
+          "type": "boolean",
+          "description": "Also normalizes comparison only: URLs lose www, tracking parameters (utm_*, gclid, fbclid) and trailing slashes; emails are lowercased; fields named phone compare digits only. Your stored values are not changed."
+        },
+        "keepStrategy": {
+          "type": "string",
+          "description": "mostComplete keeps the duplicate with the most non-empty fields; ties go to the first.",
+          "enum": [
+            "mostComplete",
+            "first",
+            "last"
+          ]
+        },
+        "fillGapsFromDuplicates": {
+          "type": "boolean",
+          "description": "After picking the row to keep, copies any value it lacks from the duplicates that were dropped, so one row holds all known data."
+        },
+        "trimStrings": {
+          "type": "boolean",
+          "description": "Removes leading, trailing and repeated spaces and line breaks in every text value."
+        },
+        "dropEmptyFields": {
+          "type": "boolean",
+          "description": "Deletes keys whose value is empty, null, an empty list or an empty object."
+        },
+        "flatten": {
+          "type": "boolean",
+          "description": "Turns nested objects into dotted keys such as address.city, which makes CSV and spreadsheet columns simpler."
+        },
+        "requireFields": {
+          "type": "array",
+          "description": "Rows where any listed field is empty are removed before deduplication, for example email.",
+          "items": {}
+        },
+        "keepFields": {
+          "type": "array",
+          "description": "Output only these fields, in this order. Empty keeps all fields. Dotted paths pick nested values.",
+          "items": {}
+        },
+        "dropFields": {
+          "type": "array",
+          "description": "Fields to delete from every output row.",
+          "items": {}
+        },
+        "sortBy": {
+          "type": "string",
+          "description": "Field name to sort the output by. Empty values go last. Leave empty to keep the original order."
+        },
+        "sortOrder": {
+          "type": "string",
+          "description": "Used only when a sort field is set.",
+          "enum": [
+            "asc",
+            "desc"
+          ]
+        },
+        "addSourceFields": {
+          "type": "boolean",
+          "description": "Adds which input each kept row came from and how many duplicates were merged into it."
+        },
+        "exportFormats": {
+          "type": "array",
+          "description": "Optional spreadsheet files saved as OUTPUT.csv and OUTPUT.xlsx in the run's key-value store. Their download links are listed in the SUMMARY record.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "csv",
+              "xlsx"
+            ]
+          }
+        },
+        "maxRows": {
+          "type": "integer",
+          "description": "Caps the output and the billing. 0 means no limit. Up to 300000 input rows are read."
+        },
+        "onlyNewRows": {
+          "type": "boolean",
+          "description": "Remembers the identity of every returned row (by the dedupe fields) and, in later runs, returns only rows that were not seen before. Good for scheduled lead lists."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "domain-health-monitor": {
+    "title": "Bulk Domain Health Monitor: WHOIS, DNS, SPF/DMARC & SSL",
+    "description": "Audit domains in bulk: RDAP/WHOIS registrar and expiry countdown, DNS (A, MX, NS, TXT), mail provider detection, SPF/DMARC/MTA-STS email security grade, SSL certificate issuer and days left, plus HTTP status/redirects and change-alert monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/domain-health-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "domain": 0.006
+    },
+    "required": [
+      "domains"
+    ],
+    "example": {
+      "domains": [
+        "github.com",
+        "apify.com",
+        "example.org"
+      ]
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "domains": {
+          "type": "array",
+          "description": "Domains or URLs, one per line (https://www.example.com/page becomes example.com).",
+          "items": {}
+        },
+        "checkSsl": {
+          "type": "boolean",
+          "description": "TLS handshake on port 443: trust, issuer, expiry, hostname coverage."
+        },
+        "checkHttp": {
+          "type": "boolean",
+          "description": "Fetch the homepage: status, final URL after redirects, HTTPS redirect, HSTS, server, response time."
+        },
+        "expiryAlertDays": {
+          "type": "integer",
+          "description": "Add an alert when the domain registration expires within this many days."
+        },
+        "sslAlertDays": {
+          "type": "integer",
+          "description": "Add an alert when the SSL certificate expires within this many days."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Higher is faster; RDAP servers rate-limit, so keep it moderate."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 means check every domain in the list. You pay per domain returned."
+        },
+        "monitorChanges": {
+          "type": "boolean",
+          "description": "Saves a snapshot per domain and adds a changes list (registrar, expiry, nameservers, MX, SPF, DMARC, SSL, HTTP) on later runs."
+        },
+        "onlyChangedOrAlerting": {
+          "type": "boolean",
+          "description": "With a schedule, you only get (and pay for) domains that changed or need attention."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each portfolio."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "email-list-cleaner": {
+    "title": "Bulk Email Verifier & List Cleaner: MX, Disposable & Typos",
+    "description": "Verify and clean B2B email lists in bulk via fast DNS lookups (no SMTP probing). Checks syntax, MX records, disposable domains, role accounts (info@, sales@), free-provider flags, typo suggestions, deduplication, and 0-100 deliverability scores. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/email-list-cleaner",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "email": 0.0008
+    },
+    "required": [],
+    "example": {
+      "emails": [
+        "jane.doe@gmial.com",
+        "info@stripe.com",
+        "john.smith@gmail.com",
+        "john.smith@gmail.com",
+        "not-an-email"
+      ],
+      "maxItems": 5
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "emails": {
+          "type": "array",
+          "description": "One email address per line. For big lists use the file URL below instead.",
+          "items": {}
+        },
+        "emailsFileUrl": {
+          "type": "string",
+          "description": "Public link to a CSV, TXT or JSON file. Every email-looking string in it is checked. Apify key-value store links work. Leave empty if you enter addresses in the emails list."
+        },
+        "checkMx": {
+          "type": "boolean",
+          "description": "DNS lookup that confirms the domain can receive mail. Turn it off for syntax-only checks."
+        },
+        "removeDuplicates": {
+          "type": "boolean",
+          "description": "Treats Gmail dots and +tags and other known aliases as the same address and returns only the first one. Removed duplicates are not billed."
+        },
+        "onlyDeliverable": {
+          "type": "boolean",
+          "description": "Skips invalid, risky, unknown and undeliverable rows. You are billed only for rows that are returned."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Only the first N emails of the list are processed. 0 means no limit."
+        },
+        "dnsConcurrency": {
+          "type": "integer",
+          "description": "How many domains are looked up at the same time. The default 40 is safe; lower it if lookups time out."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "enterprise-ats-jobs-scraper": {
+    "title": "Enterprise ATS Jobs Scraper: Oracle, Taleo, iCIMS & BambooHR",
+    "description": "Scrape open jobs from Oracle Recruiting Cloud, Taleo, iCIMS, BambooHR, Teamtailor, and Rippling career pages in one unified schema. Extracts title, location, department, parsed salary, full description, and apply URL with new-job monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/enterprise-ats-jobs-scraper",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "job": 0.005
+    },
+    "required": [
+      "companies"
+    ],
+    "example": {
+      "companies": [
+        "Zendesk | https://zendesk.bamboohr.com/careers",
+        "https://oatly.teamtailor.com/jobs"
+      ],
+      "maxItems": 4,
+      "maxItemsPerCompany": 2
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "companies": {
+          "type": "array",
+          "description": "One career site per line. Paste the careers page URL, or a short form like bamboohr:zendesk, teamtailor:oatly, icims:careers-acme, taleo:acme.taleo.net/ex, rippling:acme, oracle:acme.fa.us2.oraclecloud.com/CX_1. Add a label with Company name | URL.",
+          "items": {}
+        },
+        "atsPlatforms": {
+          "type": "array",
+          "description": "Limit which systems are read. Empty means all six.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "oracle",
+              "taleo",
+              "icims",
+              "bamboohr",
+              "teamtailor",
+              "rippling"
+            ]
+          }
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Keep jobs whose title contains any of these words. Oracle boards also search server side, so big boards stay fast. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "excludeKeywords": {
+          "type": "array",
+          "description": "Drop jobs whose title contains any of these words. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "searchInDescription": {
+          "type": "boolean",
+          "description": "Match keywords in the job description as well as the title. Slower, because every candidate job needs a detail request."
+        },
+        "locations": {
+          "type": "array",
+          "description": "Keep jobs whose location contains any of these words, for example Texas, London, Remote. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "departments": {
+          "type": "array",
+          "description": "Keep jobs whose department or category contains any of these words, when the site lists one. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "remoteOnly": {
+          "type": "boolean",
+          "description": "Drop jobs that are clearly onsite or hybrid. Jobs with no workplace info are kept."
+        },
+        "postedWithinDays": {
+          "type": "integer",
+          "description": "Only jobs posted in the last N days. 0 means any age. Jobs with no posted date are kept."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many jobs across all sites. 0 means no limit."
+        },
+        "maxItemsPerCompany": {
+          "type": "integer",
+          "description": "Maximum number of jobs read per career site. 0 means the default of 200."
+        },
+        "maxJobsToScan": {
+          "type": "integer",
+          "description": "When you use filters, this many of the newest listed jobs are checked per site. Raise it for huge boards. 0 means 1000."
+        },
+        "onlyNewJobs": {
+          "type": "boolean",
+          "description": "Remembers the job IDs it has seen per site and returns only new ones. Schedule it daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first run for a site only records a baseline and returns nothing."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Fetch each job description and return it as plain text. Turn off for the fastest, smallest run."
+        },
+        "includeDescriptionHtml": {
+          "type": "boolean",
+          "description": "Also return the original HTML of the description."
+        },
+        "descriptionMaxChars": {
+          "type": "integer",
+          "description": "Cuts each plain-text description to this many characters. 0 means the default of 8000."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Parallel requests per host. Keep low to stay polite to employer servers."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "hacker-news-monitor": {
+    "title": "Hacker News Scraper: Stories, Comments & Brand Mentions",
+    "description": "Monitor brand, product, competitor, and domain mentions across Hacker News stories and comments via the official Algolia HN API. Filter Show HN, Ask HN, Launch HN, points, and comment threads as Markdown with new-mention monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/hacker-news-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "item": 0.003
+    },
+    "required": [],
+    "example": {
+      "queries": [
+        "apify",
+        "site:github.com"
+      ],
+      "searchIn": "both",
+      "daysBack": 30,
+      "maxResultsPerQuery": 20
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "queries": {
+          "type": "array",
+          "description": "One per line: a keyword or brand (\"supabase\"), a phrase, or site:domain.com to find stories linking to a domain or path. Leave empty to read the front page (or another feed below).",
+          "items": {}
+        },
+        "searchIn": {
+          "type": "string",
+          "description": "Where to look for mentions. Comments catch far more brand mentions than titles.",
+          "enum": [
+            "both",
+            "stories",
+            "comments"
+          ]
+        },
+        "storyKinds": {
+          "type": "array",
+          "description": "Optional filter, e.g. only Show HN and Launch HN posts. Empty keeps everything.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "story",
+              "show_hn",
+              "ask_hn",
+              "launch_hn",
+              "job",
+              "poll",
+              "comment"
+            ]
+          }
+        },
+        "daysBack": {
+          "type": "integer",
+          "description": "0 means any time."
+        },
+        "minPoints": {
+          "type": "integer",
+          "description": "Drop stories with fewer upvotes."
+        },
+        "minComments": {
+          "type": "integer",
+          "description": "Drop stories with fewer comments."
+        },
+        "sortBy": {
+          "type": "string",
+          "description": "Newest first is best for monitoring; relevance for research.",
+          "enum": [
+            "date",
+            "relevance"
+          ]
+        },
+        "exactPhrase": {
+          "type": "boolean",
+          "description": "Treat multi-word queries as an exact phrase."
+        },
+        "includeTopComments": {
+          "type": "integer",
+          "description": "Adds the first N comments of each story's thread (with replies) as Markdown, for sentiment and summarization. 0 = off."
+        },
+        "frontPageFeed": {
+          "type": "string",
+          "description": "Used only when the keyword list is empty.",
+          "enum": [
+            "front_page",
+            "show_hn",
+            "ask_hn",
+            "story"
+          ]
+        },
+        "maxResultsPerQuery": {
+          "type": "integer",
+          "description": "Per keyword and per stories/comments search."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per story or comment returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new mentions. Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "image-optimizer-converter": {
+    "title": "Image Optimizer & Converter: Batch Resize, WebP & AVIF",
+    "description": "Batch-download image URLs, resize to exact max dimensions, strip EXIF/GPS metadata, and convert to WebP, AVIF, JPEG, or PNG. Returns hosted download URLs with before/after bytes, dimensions, and compression savings. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/image-optimizer-converter",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "image": 0.001
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://www.python.org/static/img/python-logo.png",
+        "https://www.gstatic.com/webp/gallery/1.jpg"
+      ],
+      "format": "webp",
+      "maxWidth": 1600
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Direct links to image files (JPEG, PNG, GIF, WebP, AVIF, TIFF, BMP), one per line, up to 25 MB each. Web pages and SVG files are not images and return an error row. Private network addresses are refused.",
+          "items": {}
+        },
+        "format": {
+          "type": "string",
+          "description": "File type to write. WebP is a good default for the web. keep recompresses in the original format. Transparent images converted to JPEG get a white background.",
+          "enum": [
+            "webp",
+            "avif",
+            "jpeg",
+            "png",
+            "keep"
+          ]
+        },
+        "quality": {
+          "type": "integer",
+          "description": "Compression quality for WebP, AVIF and JPEG. 75 to 85 is visually near-lossless for photos. Ignored for PNG, which is always lossless."
+        },
+        "maxWidth": {
+          "type": "integer",
+          "description": "Shrinks images wider than this, keeping the aspect ratio. Images are never enlarged. 0 means no width limit."
+        },
+        "maxHeight": {
+          "type": "integer",
+          "description": "Shrinks images taller than this, keeping the aspect ratio. 0 means no height limit."
+        },
+        "keepMetadata": {
+          "type": "boolean",
+          "description": "Off removes camera data, GPS location and other EXIF from the output, which is better for privacy and size. hadExif and hadGps in the result always tell you what the original contained."
+        },
+        "keepOriginalIfLarger": {
+          "type": "boolean",
+          "description": "When recompressing in the same format and not resizing produces a bigger file, return the original bytes instead and set keptOriginal to true."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many images are returned and billed. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many images are downloaded and converted at the same time."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "image-pdf-ocr-text-extractor": {
+    "title": "Image & Scanned PDF OCR: Extract Text in 38 Languages",
+    "description": "Extract clean text, per-line confidence scores, and optional pixel bounding boxes from image URLs and multi-page scanned PDFs using Tesseract OCR across 38 languages. Supports PNG, JPG, WebP, TIFF, BMP, GIF, and PDFs. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/image-pdf-ocr-text-extractor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "page": 0.002
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://tesseract.projectnaptha.com/img/eng_bw.png",
+        "https://www.irs.gov/pub/irs-pdf/fw9.pdf"
+      ],
+      "languages": [
+        "eng"
+      ],
+      "maxPdfPages": 2
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Direct links to images (PNG, JPG, WebP, TIFF, BMP, GIF) or PDFs, one per line. Links from Apify key-value stores work too.",
+          "items": {}
+        },
+        "languages": {
+          "type": "array",
+          "description": "Tesseract language codes, up to 4 at once, for example eng, spa, fra, deu, chi_sim, jpn, ara, rus, hin. The full list is in the README.",
+          "items": {}
+        },
+        "pageSegmentation": {
+          "type": "string",
+          "description": "How Tesseract should read the layout. Use 6 for a clean paragraph or a screenshot of a table, 11 for signs, labels and memes.",
+          "enum": [
+            "3",
+            "4",
+            "6",
+            "11",
+            "12"
+          ]
+        },
+        "includeLines": {
+          "type": "boolean",
+          "description": "Adds a lines array with each line's text, average confidence and pixel box [x0, y0, x1, y1]."
+        },
+        "minConfidence": {
+          "type": "number",
+          "description": "Images that read below this average word confidence get status below_min_confidence. They still cost a page. 0 turns this off."
+        },
+        "maxPdfPages": {
+          "type": "integer",
+          "description": "Only the first pages of each PDF are read. Every page is one billed event."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many billed pages. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many files are downloaded and read at the same time. Raise for many small files; keep low for large PDFs."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "open-source-package-monitor": {
+    "title": "Open-Source Package Monitor: Releases, CVEs & Scorecards",
+    "description": "Audit npm, PyPI, Go, Cargo, Maven, and NuGet dependencies or pasted package.json / requirements.txt files. Returns latest releases, versions behind, OSV/CVE advisories with severity & fix versions, licenses, GitHub stars, and OpenSSF Scorecards. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/open-source-package-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "package": 0.005
+    },
+    "required": [],
+    "example": {
+      "packages": [
+        "npm:lodash@4.17.20",
+        "pypi:requests==2.25.0",
+        "go:github.com/gin-gonic/gin@v1.9.0"
+      ]
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "packages": {
+          "type": "array",
+          "description": "One per line: ecosystem:name, optionally with your version (npm:react@18.2.0, pypi:django==4.2.0, go:module@v1.2.3, cargo:serde, maven:group:artifact@1.0, nuget:Newtonsoft.Json@12.0.1).",
+          "items": {}
+        },
+        "requirementsTxt": {
+          "type": "string",
+          "description": "Optional. Python requirements; pinned (==) versions are checked for vulnerabilities."
+        },
+        "packageJson": {
+          "type": "string",
+          "description": "Optional. dependencies and devDependencies are read; ^ and ~ ranges use the base version."
+        },
+        "defaultEcosystem": {
+          "type": "string",
+          "description": "Used for package lines without an ecosystem: prefix.",
+          "enum": [
+            "",
+            "npm",
+            "pypi",
+            "go",
+            "cargo",
+            "maven",
+            "nuget"
+          ]
+        },
+        "onlyVulnerable": {
+          "type": "boolean",
+          "description": "Keep only packages whose pinned or latest version has an advisory."
+        },
+        "onlyOutdated": {
+          "type": "boolean",
+          "description": "Keep only packages behind the latest stable release or marked deprecated."
+        },
+        "recentReleasesCount": {
+          "type": "integer",
+          "description": "How many recent stable releases (with dates) to include per package."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per package returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new changes (a new release or a new advisory). Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "pdf-text-table-extractor": {
+    "title": "PDF to Text, Tables & RAG Chunks Extractor from URLs",
+    "description": "Extract clean full text, page-by-page text, structured tables as rows, document metadata, and ready-to-embed RAG chunks from text-based PDF URLs. Flags scanned PDFs and supports change-detection monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/pdf-text-table-extractor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "document": 0.005
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://www.irs.gov/pub/irs-pdf/f1099msc.pdf"
+      ],
+      "pageRange": "1-2",
+      "maxItems": 1
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Public PDF links, one per line. Each link returns one row. Private network addresses are refused.",
+          "items": {}
+        },
+        "pageRange": {
+          "type": "string",
+          "description": "Only these pages, for example 1-5,8,10-. Empty means all pages."
+        },
+        "extractTables": {
+          "type": "boolean",
+          "description": "Detect tables drawn with cell borders (ruled tables) and return them as rows. Borderless tables are not detected. Slower, and limited to the first 40 pages of each file."
+        },
+        "includeFullText": {
+          "type": "boolean",
+          "description": "Returns the whole document text in one field. Turn off to get only the per-page text, which makes rows smaller."
+        },
+        "includePages": {
+          "type": "boolean",
+          "description": "Return a pages list with the text and character count of each page."
+        },
+        "chunkSize": {
+          "type": "integer",
+          "description": "Set 200 or more to also return RAG-ready chunks that follow paragraph breaks and keep the page span. 0 means no chunks."
+        },
+        "chunkOverlap": {
+          "type": "integer",
+          "description": "Trailing paragraphs repeated at the start of the next chunk, up to this many characters."
+        },
+        "onlyChanged": {
+          "type": "boolean",
+          "description": "Remembers a fingerprint of each PDF and returns it only when the file is new or its content changed since the last run."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many documents. 0 means no limit."
+        },
+        "maxPagesPerDocument": {
+          "type": "integer",
+          "description": "Pages beyond this number are skipped. 0 means the default of 100."
+        },
+        "maxFileSizeMb": {
+          "type": "integer",
+          "description": "Larger files are skipped and reported. 0 means 25."
+        },
+        "password": {
+          "type": "string",
+          "description": "Only needed for encrypted PDFs that require a password to open. Leave empty for PDFs that are not password protected."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "podcast-audio-transcriber": {
+    "title": "Podcast, Audio & Video Transcriber: Whisper to Text & SRT",
+    "description": "Transcribe MP3, M4A, WAV, MP4, and podcast RSS feeds with Whisper AI. Returns clean transcripts, sentence timestamps, and optional SRT/VTT subtitles, with monitor mode for new podcast episodes. Direct media & RSS URLs only. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/podcast-audio-transcriber",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "audio-minute": 0.01,
+      "audio-minute-high-accuracy": 0.025
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://raw.githubusercontent.com/ggerganov/whisper.cpp/master/samples/jfk.wav"
+      ],
+      "maxEpisodesPerFeed": 1,
+      "quality": "fast",
+      "language": "en",
+      "translateToEnglish": false,
+      "includeSegments": true,
+      "includeSrt": true,
+      "includeVtt": false,
+      "skipSilence": true,
+      "maxMinutesPerFile": 60,
+      "maxEpisodes": 1,
+      "onlyNewEpisodes": false,
+      "monitorId": "default",
+      "emitAllOnFirstRun": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "One per line. Direct links to audio or video files (mp3, m4a, mp4, wav, ogg, flac, webm) or podcast RSS feed URLs. YouTube, TikTok, Instagram and Spotify links are not supported. The default is a short English speech sample. Replace it with your own audio or podcast RSS feed for full episodes.",
+          "items": {}
+        },
+        "maxEpisodesPerFeed": {
+          "type": "integer",
+          "description": "For RSS feeds: how many of the newest episodes to transcribe per feed."
+        },
+        "quality": {
+          "type": "string",
+          "description": "Fast is good for clear speech. Accurate is slower and billed at a higher per-minute price.",
+          "enum": [
+            "fast",
+            "accurate"
+          ]
+        },
+        "language": {
+          "type": "string",
+          "description": "Two-letter code such as en, es, fr, de, pt, ja, or auto to detect it. Setting it speeds things up and avoids mis-detection."
+        },
+        "translateToEnglish": {
+          "type": "boolean",
+          "description": "Outputs an English transcript for non-English speech."
+        },
+        "includeSegments": {
+          "type": "boolean",
+          "description": "Adds a segments array with start and end seconds for every sentence-level chunk."
+        },
+        "includeSrt": {
+          "type": "boolean",
+          "description": "Adds the transcript as SRT subtitle text to each row. Off keeps rows smaller."
+        },
+        "includeVtt": {
+          "type": "boolean",
+          "description": "Adds the transcript as WebVTT subtitle text to each row. Off keeps rows smaller."
+        },
+        "skipSilence": {
+          "type": "boolean",
+          "description": "Voice activity detection removes long silences and music-only parts, which prevents made-up text. Turn it off for very quiet recordings."
+        },
+        "maxMinutesPerFile": {
+          "type": "integer",
+          "description": "Files longer than this are refused before any billing. Protects you from a surprise 5-hour upload."
+        },
+        "maxEpisodes": {
+          "type": "integer",
+          "description": "Hard stop on the number of files transcribed in a run. 0 means no limit."
+        },
+        "onlyNewEpisodes": {
+          "type": "boolean",
+          "description": "Remembers which episodes of each feed were already transcribed and handles only new ones. Schedule it daily to get transcripts as episodes come out."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "Off: the first monitor run only records the current episodes as known and costs nothing. On: it transcribes the newest ones right away."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "remote-jobs-aggregator": {
+    "title": "Remote Jobs Scraper: RemoteOK, WWR, Jobicy & HN (Deduped)",
+    "description": "Scrape & deduplicate remote jobs from Remote OK, We Work Remotely, Jobicy & Hacker News Who Is Hiring. Returns structured JSON with parsed salary, seniority, tech skills, regions & apply links. Monitor mode for new jobs only. Powered by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/remote-jobs-aggregator",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "job": 0.005
+    },
+    "required": [],
+    "example": {
+      "postedWithinDays": 14,
+      "maxItems": 50
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "keywords": {
+          "type": "array",
+          "description": "Keep jobs that mention any of these words in the title, company, tags, skills or description, for example python, react, product designer. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "keywordsInTitleOnly": {
+          "type": "boolean",
+          "description": "Matches the keywords against job titles only, not descriptions. Reduces noise when you search for a role."
+        },
+        "excludeKeywords": {
+          "type": "array",
+          "description": "Drop jobs that mention any of these words, for example crypto, unpaid, internship. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "categories": {
+          "type": "array",
+          "description": "Keeps only jobs in these normalized categories, for example Engineering, Design or Product. Leave empty for all categories.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Engineering",
+              "DevOps & Infrastructure",
+              "Data & AI",
+              "Design",
+              "Product",
+              "Customer Support",
+              "Marketing & Sales",
+              "Finance & Management",
+              "Other"
+            ]
+          }
+        },
+        "seniority": {
+          "type": "array",
+          "description": "Seniority detected from the title and the source. Optional: leave empty for no filter.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Intern",
+              "Junior",
+              "Mid",
+              "Senior",
+              "Lead",
+              "Staff/Principal",
+              "Director",
+              "Executive"
+            ]
+          }
+        },
+        "jobTypes": {
+          "type": "array",
+          "description": "Full-time, Contract, Part-time or Internship, when the listing says so. Optional: leave empty for no filter.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Full-time",
+              "Contract",
+              "Part-time",
+              "Internship"
+            ]
+          }
+        },
+        "candidateRegions": {
+          "type": "array",
+          "description": "Keeps jobs open to people in these regions, including worldwide jobs. A job limited to North America matches US and Canada. Leave empty for all.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Worldwide",
+              "US",
+              "Canada",
+              "North America",
+              "Latin America",
+              "UK",
+              "Europe",
+              "Asia",
+              "Oceania",
+              "Africa",
+              "Middle East"
+            ]
+          }
+        },
+        "includeUnknownRegion": {
+          "type": "boolean",
+          "description": "When a region filter is set, also keeps jobs that do not say where they can be worked from. Used only with the region filter above."
+        },
+        "onlyWithSalary": {
+          "type": "boolean",
+          "description": "Salary comes from the source when listed, otherwise it is parsed from the job text."
+        },
+        "minSalaryUsd": {
+          "type": "integer",
+          "description": "Compares annualized salary. Euro and pound salaries are converted with fixed approximate rates. Jobs without a salary are dropped when this is set. Optional: leave empty for no filter."
+        },
+        "companies": {
+          "type": "array",
+          "description": "Keep only jobs from companies whose name contains any of these. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "postedWithinDays": {
+          "type": "integer",
+          "description": "Skips jobs posted more than this many days ago. 30 keeps roughly the last month."
+        },
+        "sources": {
+          "type": "array",
+          "description": "Which job boards to read. All four allow reuse of their feeds with attribution.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "remoteok",
+              "jobicy",
+              "weworkremotely",
+              "hackernews"
+            ]
+          }
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many jobs, newest first. 0 means no limit."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Adds the plain-text job description to each result. Turn off for smaller output."
+        },
+        "maxPagesPerSource": {
+          "type": "integer",
+          "description": "Maximum number of result pages read per source. Jobicy is read 100 jobs at a time, so 5 pages is up to 500 jobs."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers every job returned (across all boards, so a repost on another board is not new). Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate search so their memories stay apart."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing. Needs monitor mode on."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "rss-feed-monitor": {
+    "title": "RSS, Atom & JSON Feed Scraper: Auto-Discover & Full Text",
+    "description": "Auto-discover and scrape RSS, Atom, and JSON feeds from any website or feed URL into one unified schema with title, date, author, Markdown content, optional full article text, cross-feed deduping, and new-item monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/rss-feed-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "item": 0.004
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://blog.cloudflare.com",
+        "https://simonwillison.net"
+      ],
+      "maxItemsPerFeed": 10
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Website homepages, blog URLs or direct feed URLs, one per line. Feeds are auto-discovered from <link rel=alternate> tags or common feed paths.",
+          "items": {}
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Keep only items whose title, summary or categories contain any of these words (case-insensitive).",
+          "items": {}
+        },
+        "excludeKeywords": {
+          "type": "array",
+          "description": "Drop items containing any of these words.",
+          "items": {}
+        },
+        "publishedWithinDays": {
+          "type": "integer",
+          "description": "Only items published in the last N days. 0 means no date filter."
+        },
+        "extractFullText": {
+          "type": "boolean",
+          "description": "Fetches each item's page (respecting robots.txt) and extracts the main article as clean Markdown. Slower; great for RAG and summarizing."
+        },
+        "maxItemsPerFeed": {
+          "type": "integer",
+          "description": "Newest N entries read from each feed."
+        },
+        "maxFeedsPerSite": {
+          "type": "integer",
+          "description": "Sites can advertise several feeds (posts, changelog, podcast); read up to this many."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per item returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new items. Schedule it daily or hourly."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "sec-13f-holdings-tracker": {
+    "title": "SEC 13F Hedge Fund Holdings Scraper: Buys, Sells & Diff",
+    "description": "Track quarterly SEC 13F-HR institutional holdings for Berkshire Hathaway, Scion, Pershing Square, Bridgewater, Citadel or any CIK. Auto-computes QoQ NEW, ADDED, REDUCED & SOLD OUT moves with share/value deltas, portfolio weight, rank & tickers. Official SEC EDGAR data.",
+    "url": "https://apify.com/alaska-offgrid/sec-13f-holdings-tracker",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "holding": 0.003
+    },
+    "required": [
+      "managers"
+    ],
+    "example": {
+      "managers": [
+        "berkshire",
+        "scion"
+      ],
+      "actions": [
+        "NEW",
+        "ADDED",
+        "REDUCED",
+        "SOLD OUT"
+      ]
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "managers": {
+          "type": "array",
+          "description": "SEC CIK (1067983), a manager name (searched on EDGAR), or a shortcut: berkshire, bridgewater, scion (Burry), pershing square, renaissance, citadel, tiger global, ark, soros, appaloosa, duquesne, third point, baupost, viking.",
+          "items": {}
+        },
+        "actions": {
+          "type": "array",
+          "description": "Keep only these actions vs the previous quarter, e.g. NEW and SOLD OUT for the headline moves.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "ADDED",
+              "REDUCED",
+              "SOLD OUT",
+              "UNCHANGED"
+            ]
+          }
+        },
+        "topHoldings": {
+          "type": "integer",
+          "description": "Limit to the N largest positions by value (sold-out positions are kept if selected). 0 = all."
+        },
+        "minValueUsd": {
+          "type": "integer",
+          "description": "Drop positions worth less than this (current or previous quarter)."
+        },
+        "includeOptions": {
+          "type": "boolean",
+          "description": "13F options positions are listed separately with putCall."
+        },
+        "quartersBack": {
+          "type": "integer",
+          "description": "0 = latest filing vs the one before. 1 = the previous filing vs the one before it, and so on."
+        },
+        "mapTickers": {
+          "type": "boolean",
+          "description": "Maps CUSIPs to tickers with the free OpenFIGI API."
+        },
+        "openFigiApiKey": {
+          "type": "string",
+          "description": "Optional free key from openfigi.com for faster ticker mapping on large portfolios."
+        },
+        "maxTickerLookups": {
+          "type": "integer",
+          "description": "Cap on CUSIPs mapped per run (without a key OpenFIGI allows about 250 per minute)."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per holding row returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new 13F filings (holdings are returned only when a manager files a new 13F). Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "sec-edgar-filings-monitor": {
+    "title": "SEC EDGAR Filings & Insider Trading Scraper (Form 4, 10-K, 8-K)",
+    "description": "Fast SEC EDGAR API scraper for Form 4 insider buys/sells, decoded 8-K material events (M&A, earnings, exec changes), 10-K, and 10-Q filings. Filter by ticker watchlist or market-wide with monitor mode for new filings only. Official SEC EDGAR data ,  no login, no proxies.",
+    "url": "https://apify.com/alaska-offgrid/sec-edgar-filings-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "filing": 0.005
+    },
+    "required": [],
+    "example": {
+      "companies": [
+        "AAPL",
+        "NVDA",
+        "TSLA"
+      ],
+      "formTypes": [
+        "8-K",
+        "4"
+      ],
+      "daysBack": 30,
+      "maxItems": 50
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "tickers": {
+          "type": "array",
+          "description": "Stock tickers to look up on SEC EDGAR, e.g. AAPL, NVDA, TSLA, BRK.B. Each ticker is resolved to its CIK automatically. If no tickers or CIKs are given, the example tickers AAPL and NVDA are used.",
+          "items": {}
+        },
+        "ciks": {
+          "type": "array",
+          "description": "SEC Central Index Keys, e.g. 320193 or 0000320193. Useful for companies without a ticker. Duplicates of tickers are skipped.",
+          "items": {}
+        },
+        "formTypes": {
+          "type": "array",
+          "description": "SEC form types to include, e.g. 10-K, 10-Q, 8-K, 4, 13F-HR, S-1, DEF 14A, SC 13G, SC 13D, 20-F, 6-K. Amendments (e.g. 4/A, 10-K/A) are included with their base form. Leave empty for all form types.",
+          "items": {}
+        },
+        "filedAfter": {
+          "type": "string",
+          "description": "Optional ISO date. Only filings filed on or after this date are returned. Older filing history is searched automatically when needed."
+        },
+        "maxFilingsPerCompany": {
+          "type": "integer",
+          "description": "Maximum number of matching filings (newest first) to return per company."
+        },
+        "parseForm4Transactions": {
+          "type": "boolean",
+          "description": "For Form 4 and 4/A filings, download the official ownership XML and extract the reporting insider, role, and every transaction (date, code P/S/A/M/F, shares, price per share, total value, shares owned after, direct/indirect)."
+        },
+        "includeKeyFinancials": {
+          "type": "boolean",
+          "description": "Attach the company's latest annual revenue, net income, basic and diluted EPS, total assets and cash & equivalents from the SEC XBRL companyfacts API."
+        },
+        "userAgent": {
+          "type": "string",
+          "description": "Optional custom User-Agent header sent to SEC EDGAR (SEC asks automated clients to declare a name and contact email). Defaults to the Public Data Desk identifier."
+        },
+        "companies": {
+          "type": "array",
+          "description": "Legacy field kept for saved inputs of the previous version. Stock tickers or SEC CIK numbers. Used only when Tickers and CIKs are empty.",
+          "items": {}
+        },
+        "daysBack": {
+          "type": "integer",
+          "description": "Legacy field: with the legacy Companies input, only filings from the last N days are returned (ignored if Filed after is set)."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Legacy field: with the legacy Companies input, maximum filings returned in total. 0 means no limit."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "sec-form-d-funding-monitor": {
+    "title": "SEC Form D Scraper: Startup Funding Leads & VC Filings",
+    "description": "Extract newly filed US startup funding rounds directly from SEC EDGAR Form D before they hit Crunchbase. Returns amount offered & sold, investor count, industry, state, and executive/officer names with size & startup filters and monitor mode. No login, no proxies.",
+    "url": "https://apify.com/alaska-offgrid/sec-form-d-funding-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "filing": 0.015
+    },
+    "required": [],
+    "example": {
+      "filedWithinDays": 7,
+      "onlyStartupLike": true,
+      "maxItems": 25
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filedWithinDays": {
+          "type": "integer",
+          "description": "Look back this many calendar days (weekends and holidays have no filings). Ignored if you set a start date. Max 120."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "First filing date to read, as YYYY-MM-DD. Leave empty to use the look-back window in filedWithinDays instead."
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Last filing date to read, as YYYY-MM-DD. Defaults to today. Optional: leave empty for no filter."
+        },
+        "onlyStartupLike": {
+          "type": "boolean",
+          "description": "Skip pooled investment funds, real estate, banking, insurance, energy and agriculture issuers. Turn off to see everything."
+        },
+        "industries": {
+          "type": "array",
+          "description": "Keep only these industry groups (matches the SEC's own industry field). Examples: Technology, Computers, Biotechnology, Pharmaceuticals, Other Health Care, Business Services, Telecommunications, Retailing, Manufacturing, Other Technology. Overrides the startup filter. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "includePooledFunds": {
+          "type": "boolean",
+          "description": "Hedge funds, VC funds and other pooled vehicles. Useful for fund-raising intelligence."
+        },
+        "includeRealEstate": {
+          "type": "boolean",
+          "description": "Also returns real estate syndications and REITs, which are left out by default because they are not startup rounds."
+        },
+        "states": {
+          "type": "array",
+          "description": "Keep issuers located in these states, for example CA, NY, TX, MA, or country codes like A0 (Alberta) or X1 (United Kingdom). Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "companyKeywords": {
+          "type": "array",
+          "description": "Keep issuers whose name contains any of these words (case-insensitive). Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "minAmountSold": {
+          "type": "integer",
+          "description": "Skip rounds where less than this has been sold so far. Optional: leave empty for no filter."
+        },
+        "minOfferingAmount": {
+          "type": "integer",
+          "description": "Skips rounds whose total offering amount in US dollars is below this number. Leave empty for no minimum."
+        },
+        "exemptions": {
+          "type": "array",
+          "description": "Keep filings that rely on any of these, for example 506(b), 506(c), 504, 4(a)(5), 3(c)(7). Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "securityTypes": {
+          "type": "array",
+          "description": "Keep filings offering any of these: equity, debt, option, security to be acquired, pooled investment fund interest. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "includeAmendments": {
+          "type": "boolean",
+          "description": "Amendments update an earlier filing, usually with new amounts sold. They are separate, billable results."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stop after this many filings. Newest filings come first. 0 or empty means no limit."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers every filing seen and returns only new ones, reading only the days since the last run. Schedule it daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate set of filters."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first run only records a baseline and returns nothing."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "The SEC asks every automated client to identify itself. If you set this, requests carry your email instead of the actor publisher's. Optional: leave empty for no filter."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "sec-xbrl-company-fundamentals": {
+    "title": "SEC XBRL Financials API: Income, Balance Sheet & Cash Flow",
+    "description": "Extract standardized US public company financial statements directly from official SEC EDGAR XBRL filings: revenue, gross margin, operating income, net income, EPS, assets, debt, operating cash flow, free cash flow & YoY growth (annual + quarterly). Built for quant & AI.",
+    "url": "https://apify.com/alaska-offgrid/sec-xbrl-company-fundamentals",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "period": 0.005
+    },
+    "required": [
+      "companies"
+    ],
+    "example": {
+      "companies": [
+        "AAPL",
+        "MSFT",
+        "NVDA"
+      ],
+      "periodType": "annual",
+      "yearsBack": 5
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "companies": {
+          "type": "array",
+          "description": "Stock tickers (AAPL, BRK-B) or SEC CIK numbers, one per line. Covers every company that files XBRL financials with the SEC.",
+          "items": {}
+        },
+        "periodType": {
+          "type": "string",
+          "description": "Annual fiscal-year statements, quarterly statements (Q4 is derived as FY minus Q1-Q3 for flow items), or both.",
+          "enum": [
+            "annual",
+            "quarterly",
+            "both"
+          ]
+        },
+        "yearsBack": {
+          "type": "integer",
+          "description": "How many years of history to return."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per period row returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new items. Schedule it daily or hourly."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "seo-site-audit-broken-link-checker": {
+    "title": "Technical SEO Audit & Broken Link Checker: Website Crawler",
+    "description": "Crawl any website for technical SEO issues and broken links. Audits titles, meta descriptions, H1s, canonicals, noindex/robots, image alt text, hreflang, JSON-LD, redirect chains, and broken internal/external links with severity-ranked issues and 0-100 scores. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/seo-site-audit-broken-link-checker",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "page": 0.006
+    },
+    "required": [
+      "startUrls"
+    ],
+    "example": {
+      "startUrls": [
+        "https://books.toscrape.com"
+      ],
+      "maxPagesPerSite": 25
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "startUrls": {
+          "type": "array",
+          "description": "One website or start page per line, for example example.com. The crawler stays on that site (www and non-www count as the same site).",
+          "items": {}
+        },
+        "maxPagesPerSite": {
+          "type": "integer",
+          "description": "The crawl stops after this many pages per site. Each audited page is one billed event."
+        },
+        "maxDepth": {
+          "type": "integer",
+          "description": "How many clicks from the start page the crawler follows. Pages listed in the sitemap are also audited, up to the page limit."
+        },
+        "checkExternalLinks": {
+          "type": "boolean",
+          "description": "Sends a HEAD request to links that point to other websites and reports the ones that are broken."
+        },
+        "maxLinkChecks": {
+          "type": "integer",
+          "description": "Budget for status-checking links that were found but not crawled as pages. Not billed."
+        },
+        "respectRobotsTxt": {
+          "type": "boolean",
+          "description": "Skip pages that robots.txt disallows for crawlers. Only turn this off for sites you own."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Requests in flight at the same time, with a short pause per host."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "shopify-products-price-monitor": {
+    "title": "Shopify Product Scraper & Price Monitor: Variants & Stock",
+    "description": "Fast Shopify store scraper & price change monitor. Extract every product, variant, SKU, price, compare-at sale price, stock status, images & dates from any Shopify domain. Monitor mode returns only new launches, price drops & restocks. No proxies needed.",
+    "url": "https://apify.com/alaska-offgrid/shopify-products-price-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "product": 0.0009
+    },
+    "required": [
+      "stores"
+    ],
+    "example": {
+      "stores": [
+        "allbirds.com",
+        "gymshark.com"
+      ],
+      "maxProductsPerStore": 10,
+      "maxItems": 20
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "stores": {
+          "type": "array",
+          "description": "Online store domains or URLs, one per line, for example allbirds.com or https://www.gymshark.com. Each store must run on Shopify and keep its public catalog feed (/products.json) on, which most do.",
+          "items": {}
+        },
+        "maxProductsPerStore": {
+          "type": "integer",
+          "description": "Newest-first cap on products read per store. 50 is a quick sample; raise it to read the whole catalog (about 250 products per request)."
+        },
+        "collection": {
+          "type": "string",
+          "description": "Read only one collection, for example new-arrivals or sale. This is the last part of a /collections/ URL. Leave empty for the whole catalog."
+        },
+        "titleContains": {
+          "type": "string",
+          "description": "Keep only products whose title, vendor, type or tags contain this text (not case sensitive), for example sneaker. Leave empty to keep all."
+        },
+        "onlyOnSale": {
+          "type": "boolean",
+          "description": "Keeps products where a variant has a compare-at price above its price."
+        },
+        "onlyInStock": {
+          "type": "boolean",
+          "description": "Keeps products with at least one variant that can be bought."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Adds the product description as plain text (first 2000 characters). Off keeps rows small."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many products across all stores. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many different stores are read at the same time. Each store gets one request every 0.6 seconds."
+        },
+        "onlyChanges": {
+          "type": "boolean",
+          "description": "Remembers each product's lowest price and stock state per store and returns only products that are new, dropped or raised their price, came back in stock or sold out. changeType says which. Schedule the run daily to track a store."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing. Rows from that first run have changeType baseline."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "substack-scraper": {
+    "title": "Substack Newsletter Scraper: Posts, Full Markdown & Monitor",
+    "description": "Scrape public archives of any Substack newsletter, including custom domains. Returns structured rows with title, publish date, authors, tags, likes, comments, restacks, and full Markdown text, plus new-post monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/substack-scraper",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "post": 0.0018
+    },
+    "required": [
+      "publications"
+    ],
+    "example": {
+      "publications": [
+        "astralcodexten",
+        "https://www.lennysnewsletter.com",
+        "https://newsletter.pragmaticengineer.com"
+      ],
+      "maxPostsPerPublication": 10,
+      "maxItems": 30
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "publications": {
+          "type": "array",
+          "description": "One per line: a subdomain (astralcodexten), a Substack URL, a custom domain (https://www.lennysnewsletter.com), or any post URL from the newsletter.",
+          "items": {}
+        },
+        "maxPostsPerPublication": {
+          "type": "integer",
+          "description": "Newest posts first. 0 or empty means the whole archive."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stop after this many posts in total. 0 or empty means no limit."
+        },
+        "since": {
+          "type": "string",
+          "description": "A date such as 2026-01-01, or a relative value like 30d, 4w or 6m. Leave empty for no limit."
+        },
+        "until": {
+          "type": "string",
+          "description": "A date such as 2026-06-30. Leave empty for no limit."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Keep posts whose title, subtitle or preview contains ANY of these (case-insensitive). Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "postTypes": {
+          "type": "array",
+          "description": "Keeps only these post types, for example newsletter, podcast or thread. Leave empty to return all types.",
+          "items": {
+            "type": "string",
+            "enum": [
+              "newsletter",
+              "podcast",
+              "thread",
+              "video"
+            ]
+          }
+        },
+        "includePaywalledPosts": {
+          "type": "boolean",
+          "description": "Paid posts are returned with metadata and the public preview. Their paid body is never read. Turn off to skip them entirely."
+        },
+        "includeFullBody": {
+          "type": "boolean",
+          "description": "Fetch the full body of posts that are free for everyone. Costs one extra request per post, but the price per post is the same."
+        },
+        "bodyFormat": {
+          "type": "string",
+          "description": "Markdown keeps headings, links, lists and images and is best for AI and RAG use.",
+          "enum": [
+            "markdown",
+            "text",
+            "html",
+            "all"
+          ]
+        },
+        "sort": {
+          "type": "string",
+          "description": "Newest first is required for the monitor and the 'since' filter.",
+          "enum": [
+            "new",
+            "top"
+          ]
+        },
+        "onlyNewPosts": {
+          "type": "boolean",
+          "description": "Remembers every post seen per publication and returns only posts published since the previous run. Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate list you monitor."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first run for a publication only records a baseline and returns nothing for it."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Parallel requests per host. The default is polite."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "wayback-machine-page-history": {
+    "title": "Wayback Machine Scraper: Page History, Markdown & Diffs",
+    "description": "Query Internet Archive Wayback Machine captures via the official CDX API for any URL or domain. Collapse to unique content digests or daily/monthly/yearly snapshots, optionally extract clean Markdown and line-by-line diffs between versions. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/wayback-machine-page-history",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "snapshot": 0.004
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "apify.com/pricing"
+      ],
+      "collapse": "year",
+      "maxSnapshotsPerUrl": 5,
+      "fetchContent": true
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "One per line. A page URL (apify.com/pricing), or a domain/path together with match type 'prefix' or 'domain' to list every archived URL.",
+          "items": {}
+        },
+        "matchType": {
+          "type": "string",
+          "description": "Exact returns the history of one page. Prefix, host and domain discover archived URLs under a site (one row per unique URL by default).",
+          "enum": [
+            "exact",
+            "prefix",
+            "host",
+            "domain"
+          ]
+        },
+        "collapse": {
+          "type": "string",
+          "description": "Content changes skips identical re-captures, so you see each distinct version once.",
+          "enum": [
+            "digest",
+            "day",
+            "month",
+            "year",
+            "none"
+          ]
+        },
+        "uniqueUrlsOnly": {
+          "type": "boolean",
+          "description": "For prefix, host and domain matching, list each archived URL once (URL discovery)."
+        },
+        "fromDate": {
+          "type": "string",
+          "description": "Optional. YYYY, YYYY-MM or YYYY-MM-DD."
+        },
+        "toDate": {
+          "type": "string",
+          "description": "Optional. YYYY, YYYY-MM or YYYY-MM-DD."
+        },
+        "order": {
+          "type": "string",
+          "description": "Which end of the history to start from when the limit applies.",
+          "enum": [
+            "newest",
+            "oldest"
+          ]
+        },
+        "onlySuccessful": {
+          "type": "boolean",
+          "description": "Skip redirects and error captures."
+        },
+        "fetchContent": {
+          "type": "boolean",
+          "description": "Downloads each archived version (original HTML, no Wayback toolbar), returns clean Markdown, title and the lines added/removed versus the previous version."
+        },
+        "maxDiffLines": {
+          "type": "integer",
+          "description": "Caps addedLines and removedLines."
+        },
+        "maxSnapshotsPerUrl": {
+          "type": "integer",
+          "description": "Per input URL."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "0 or empty means no limit. You pay per snapshot returned."
+        },
+        "onlyNew": {
+          "type": "boolean",
+          "description": "Remembers what it already returned (in a named key-value store) and returns only new captures. Schedule it hourly or daily."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate watch list."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "web-page-to-markdown": {
+    "title": "Website to Markdown for AI & RAG: Clean Text & Chunks",
+    "description": "Convert web page URLs into clean main-content Markdown for LLMs, AI agents, and RAG pipelines. Strips boilerplate nav/ads and returns Markdown, title, author, date, language, headings, optional links, and character chunks. Fast HTTP, honors robots.txt. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/web-page-to-markdown",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "page": 0.001
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://en.wikipedia.org/wiki/Web_scraping",
+        "https://docs.python.org/3/library/json.html"
+      ],
+      "chunkSize": 2000
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "Web page URLs to convert, one per line (https:// is added if missing). Each URL returns one row. Only public HTML pages are read; private network addresses are refused.",
+          "items": {}
+        },
+        "includeLinks": {
+          "type": "boolean",
+          "description": "If on, hyperlinks stay as [text](url) in the Markdown. Turn off for plain text with no URLs, which uses fewer tokens."
+        },
+        "extractLinks": {
+          "type": "boolean",
+          "description": "Adds a links array with up to 100 absolute URLs and anchor texts found anywhere on the page, including menus. Useful when an agent should pick the next page to open."
+        },
+        "chunkSize": {
+          "type": "integer",
+          "description": "0 returns no chunks. Any value from 200 to 20000 also returns a chunks array of Markdown pieces of about that many characters, split on paragraph borders, each with its nearest heading. 1500 to 3000 suits most embedding models."
+        },
+        "maxCharsPerPage": {
+          "type": "integer",
+          "description": "Cuts very long pages at a paragraph border and sets truncated to true. 60000 characters is about 15000 tokens. 0 means no cut."
+        },
+        "respectRobots": {
+          "type": "boolean",
+          "description": "If on, a URL that robots.txt disallows for this bot is not fetched and is returned with status blocked_by_robots. Leave on unless you own the site."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many pages are converted and billed. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many URLs are fetched at the same time. At most 2 requests run in parallel per website."
+        },
+        "timeoutSecs": {
+          "type": "integer",
+          "description": "Seconds to wait for each page before giving up on it."
+        },
+        "onlyChanged": {
+          "type": "boolean",
+          "description": "Remembers a fingerprint of each page's Markdown and returns a page only when its content is new or has changed. changeStatus says which. Schedule the run to watch pages."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing. Needs monitor mode on."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "website-change-monitor": {
+    "title": "Website Change Detection Monitor: Page Diff & Keyword Alerts",
+    "description": "Monitor any list of web pages for competitor pricing, policy, or content changes. Compares main text or CSS-selected sections against the previous run and outputs added/removed lines, change %, keyword hits, and Markdown diffs. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/website-change-monitor",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "page": 0.004
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "https://www.python.org/downloads/",
+        "https://example.com"
+      ],
+      "keywords": [
+        "release"
+      ]
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "One URL per line: pricing pages, terms, changelogs, job pages, product pages, competitor sites, government notices.",
+          "items": {}
+        },
+        "extractMode": {
+          "type": "string",
+          "description": "Main content works best for articles, docs and pricing pages. Use all visible text for listing pages and tables.",
+          "enum": [
+            "main",
+            "fullText"
+          ]
+        },
+        "cssSelector": {
+          "type": "string",
+          "description": "Compare only this part of each page, e.g. #pricing, .changelog, table.jobs. Overrides 'What to compare'."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Words to flag when they appear in newly added text (keywordHits), e.g. price, discontinued, hiring, deadline.",
+          "items": {}
+        },
+        "onlyKeywordChanges": {
+          "type": "boolean",
+          "description": "Ignore changes whose added text has none of the alert keywords."
+        },
+        "ignorePatterns": {
+          "type": "array",
+          "description": "Text removed before comparing, to silence noise such as timestamps or counters, e.g. \\d+ (minutes|hours) ago or Updated .* 20\\d\\d.",
+          "items": {}
+        },
+        "minChangePercent": {
+          "type": "number",
+          "description": "Changes smaller than this are treated as unchanged (and the baseline is kept)."
+        },
+        "outputUnchanged": {
+          "type": "boolean",
+          "description": "Turn off to get rows only for changed, new (baseline) and failed pages."
+        },
+        "includeContent": {
+          "type": "boolean",
+          "description": "Adds the current extracted text of each page (contentMarkdown)."
+        },
+        "maxDiffLines": {
+          "type": "integer",
+          "description": "Caps addedLines and removedLines (the counts stay exact)."
+        },
+        "respectRobotsTxt": {
+          "type": "boolean",
+          "description": "Skip pages the site disallows for crawlers."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Each monitor ID keeps its own saved page versions. The first run of an ID records a baseline (status 'baseline')."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Pages checked at once (each site is still limited to 2 requests at a time)."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "website-contact-finder": {
+    "title": "Website Email & Contact Scraper: Bulk Emails, Phones & Socials",
+    "description": "Bulk B2B contact enrichment from any list of domains or URLs. Extracts MX-verified emails (named & role), phone numbers, LinkedIn/X/social profiles, contact page URLs, and addresses. Includes monitor mode for new contacts. Fast HTTP extraction ,  no proxies required.",
+    "url": "https://apify.com/alaska-offgrid/website-contact-finder",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "domain": 0.003
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "allbirds.com",
+        "basecamp.com"
+      ],
+      "maxPagesPerSite": 3,
+      "onlyDomainsWithContacts": true,
+      "maxItems": 2
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "One website or domain per line, for example stripe.com or https://www.example-agency.com. The actor reads the home page and the contact, about, team and legal pages it finds.",
+          "items": {}
+        },
+        "maxPagesPerSite": {
+          "type": "integer",
+          "description": "Home page plus up to this many pages in total (contact, about, team, impressum and legal pages first). 5 finds most contact data."
+        },
+        "checkMx": {
+          "type": "boolean",
+          "description": "Looks up whether each email's domain can receive mail. Adds mxValid to every email. This is a DNS lookup only; it does not test whether the mailbox itself exists."
+        },
+        "dropInvalidMx": {
+          "type": "boolean",
+          "description": "Removes emails when the MX check says the domain has no mail server. Needs the MX check on."
+        },
+        "sameDomainEmailsOnly": {
+          "type": "boolean",
+          "description": "Drops third-party addresses (for example a support desk or an agency mailbox) and keeps name@thatcompany.com style addresses."
+        },
+        "onlyDomainsWithContacts": {
+          "type": "boolean",
+          "description": "Skip websites with no email and no phone. You are not charged for skipped websites. When off, reachable websites are returned and billed even if no email or phone is found."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many results. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many different websites are read at the same time. Each website gets at most 2 parallel requests."
+        },
+        "onlyNewContacts": {
+          "type": "boolean",
+          "description": "Remembers the emails and phones seen per website and returns a website only when it shows a new one. Schedule it weekly to track changes."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first monitor run only records a baseline and returns nothing."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "website-tech-stack-detector": {
+    "title": "Website Tech Stack Detector: Wappalyzer & BuiltWith Alt",
+    "description": "Bulk website technology checker & B2B lead enrichment tool. Detect CMS, ecommerce (Shopify, WooCommerce), analytics, frameworks, payments, CDN & hosting from public homepages with confidence scores, versions & change tracking. By Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/website-tech-stack-detector",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "site": 0.004
+    },
+    "required": [
+      "urls"
+    ],
+    "example": {
+      "urls": [
+        "wordpress.org",
+        "vercel.com"
+      ],
+      "maxItems": 2
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "urls": {
+          "type": "array",
+          "description": "One website or domain per line, for example stripe.com or https://www.allbirds.com.",
+          "items": {}
+        },
+        "categories": {
+          "type": "array",
+          "description": "Keep only technologies whose category matches one of these values exactly (case-insensitive), for example CMS, Ecommerce, Analytics, Payments, CDN, Hosting or JavaScript framework. Leave empty for all categories.",
+          "items": {}
+        },
+        "minConfidence": {
+          "type": "integer",
+          "description": "Drop detections below this score. Weak single-signal guesses score 50, one clear signal 70, several signals up to 100."
+        },
+        "includeEvidence": {
+          "type": "boolean",
+          "description": "Show which header, script, cookie or markup pattern matched for each technology."
+        },
+        "onlyNewTechnologies": {
+          "type": "boolean",
+          "description": "Remembers the technologies seen per site and returns a site only when it gained a technology since the last run. The techAdded field lists what is new."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Different IDs keep separate memories."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stops after this many sites. 0 means no limit."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "How many different websites are fetched at the same time."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "workday-jobs-scraper": {
+    "title": "Workday Jobs Scraper: myworkdayjobs.com Careers & Monitor",
+    "description": "Scrape open jobs from any Fortune 500 Workday careers site (myworkdayjobs.com), bypassing Workday's 2,000-result cap via facet partitioning. Extracts descriptions, locations, remote flags, salaries, seniority, and posted dates, plus monitor mode. Built by Public Data Desk.",
+    "url": "https://apify.com/alaska-offgrid/workday-jobs-scraper",
+    "priceUsdPerEvent": {
+      "apify-actor-start": 5e-05,
+      "job": 0.004
+    },
+    "required": [
+      "careerSites"
+    ],
+    "example": {
+      "careerSites": [
+        "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+        "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
+        "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers"
+      ],
+      "maxItems": 30,
+      "maxItemsPerCompany": 10
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "careerSites": {
+          "type": "array",
+          "description": "One Workday careers URL per line, for example https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite. Any page of the site works (a job link, a locale URL like /en-US/...). You can also write host/site, for example salesforce.wd12/External_Career_Site.",
+          "items": {}
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Searched on the career site itself (title, requisition ID and description). One search runs per keyword and results are merged. Leave empty for all jobs.",
+          "items": {}
+        },
+        "excludeKeywords": {
+          "type": "array",
+          "description": "Drop jobs whose title contains any of these, for example intern or contractor. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "locations": {
+          "type": "array",
+          "description": "Keep jobs in ANY of these places. Matches country, state or city text, for example United States, Germany, Toronto, or remote. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "remoteOnly": {
+          "type": "boolean",
+          "description": "Keeps only jobs that the career site marks as remote. Leave off to return all jobs."
+        },
+        "departments": {
+          "type": "array",
+          "description": "Keep only these job categories (the career site's own category filter), for example Engineering, Sales or Finance. Also fills the department field. Optional: leave empty for no filter.",
+          "items": {}
+        },
+        "postedWithinDays": {
+          "type": "integer",
+          "description": "Only jobs posted in the last N days. Leave empty for no date limit."
+        },
+        "onlyNewJobs": {
+          "type": "boolean",
+          "description": "Remembers every job seen per career site and returns only jobs that appeared since the previous run. Schedule it daily for a hiring-signal feed."
+        },
+        "monitorId": {
+          "type": "string",
+          "description": "Name of this watch list. Use a different ID for each separate list you monitor."
+        },
+        "emitAllOnFirstRun": {
+          "type": "boolean",
+          "description": "If off, the first run for a career site only records a baseline and returns nothing for it."
+        },
+        "maxItems": {
+          "type": "integer",
+          "description": "Stop after this many jobs in total. 0 or empty means no limit."
+        },
+        "maxItemsPerCompany": {
+          "type": "integer",
+          "description": "0 or empty means no limit. Jobs are read in the career site's own order, which is usually newest first."
+        },
+        "includeDescription": {
+          "type": "boolean",
+          "description": "Add the full job description as clean plain text."
+        },
+        "descriptionMaxChars": {
+          "type": "integer",
+          "description": "Cuts each description to this many characters. 0 means the full text."
+        },
+        "includeDescriptionHtml": {
+          "type": "boolean",
+          "description": "Add the original HTML description (bigger output)."
+        },
+        "proxyConfiguration": {
+          "type": "object",
+          "description": "Apify Datacenter Proxy is on by default because many Workday career sites sit behind bot protection that throttles cloud IPs. Proxy traffic is tiny (about 50 KB per job). If your account has no proxy access, the actor continues without it."
+        },
+        "maxConcurrency": {
+          "type": "integer",
+          "description": "Parallel requests to each career site. The default is polite; Workday sites throttle aggressive clients."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

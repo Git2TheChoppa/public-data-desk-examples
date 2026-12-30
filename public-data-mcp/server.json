@@ -1,0 +1,39 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Git2TheChoppa/public-data-desk",
+  "title": "Public Data Desk",
+  "description": "Search US federal contracts, grants, healthcare providers, and other public data.",
+  "version": "1.0.0",
+  "websiteUrl": "https://github.com/Git2TheChoppa/public-data-desk-examples/tree/main/public-data-mcp",
+  "repository": {
+    "url": "https://github.com/Git2TheChoppa/public-data-desk-examples",
+    "source": "github",
+    "id": "1509026460",
+    "subfolder": "public-data-mcp"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/Git2TheChoppa/public-data-desk-examples/releases/download/public-data-mcp-v1.0.0/public-data-desk-mcp.mcpb",
+      "version": "1.0.0",
+      "fileSha256": "036e8e025181ac50b06d2c35bea6bbfce3af635ae75a6f5e25146d162987dee5",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "APIFY_TOKEN",
+          "description": "Optional token for paid Public Data Desk tools on Apify.",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "SAM_API_KEY",
+          "description": "Optional SAM.gov API key. Federal searches work without it.",
+          "isRequired": false,
+          "isSecret": true
+        }
+      ]
+    }
+  ]
+}
