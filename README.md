@@ -7,6 +7,11 @@ Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one 
 
 ---
 
+## How-to guides: federal contracts, grants, and healthcare providers
+
+- [How to pull SAM.gov contract opportunities and Grants.gov grants into a spreadsheet](guides/sam-gov-contracts-and-grants-gov-to-spreadsheet.md)
+- [How to download NPI registry provider lists by state and specialty](guides/download-npi-registry-providers-by-state-and-specialty.md)
+
 ## New: free federal contracts, grants, and healthcare provider search
 
 [Public Data Desk MCP](public-data-mcp/) searches SAM.gov, Grants.gov, USAspending, and the CMS NPI Registry for free, with no account required. It also gives AI assistants access to our hosted pay-per-result data tools. [Download the installable extension](https://github.com/Git2TheChoppa/public-data-desk-examples/releases/download/public-data-mcp-v1.0.0/public-data-desk-mcp.mcpb).
