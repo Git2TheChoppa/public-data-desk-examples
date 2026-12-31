@@ -19,6 +19,10 @@ A free 25-row sample of open federal grant opportunities, cleaned into a spreads
 
 A free 30-row sample combining the newest SAM.gov contract opportunities, Grants.gov grant opportunities, and USAspending.gov contract awards, with deadlines, agencies, NAICS codes and official links. For fresh, filtered data on demand, run the [SAM.gov Scraper: Government Contracts, RFPs & Federal Grants](https://apify.com/alaska-offgrid/sam-gov-contracts-grants-scraper) on Apify ($1.20 per 1,000 records). [See the sample](sam-gov-contracts-grants/).
 
+## Free sample: NPI Registry healthcare providers (December 31, 2026 snapshot)
+
+A free 20-row sample of active Alaska cardiologists from the official CMS NPPES NPI Registry, with NPIs, specialties, licenses, practice addresses, phone numbers, and official profile links. For fresh, filtered data on demand, run the [NPI Registry Scraper: CMS Doctor List & Healthcare Providers](https://apify.com/alaska-offgrid/npi-registry-healthcare-provider-scraper) on Apify ($0.80 per 1,000 records). [See the sample](npi-healthcare-providers/).
+
 ## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
 Run any Actor in your browser on Apify or call it through the Apify API. Export results as JSON, CSV or Excel. Billing is per event through your Apify account, with credit-card payment and no crypto wallet required.
