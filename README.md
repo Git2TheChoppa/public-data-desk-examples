@@ -15,6 +15,10 @@ Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one 
 
 A free 25-row sample of open federal grant opportunities, cleaned into a spreadsheet with close dates, days left, award ranges, funding categories and eligibility. [See the sample](federal-grant-opportunities-2027/).
 
+## Free sample: SAM.gov contract opportunities, federal grants, and contract awards
+
+A free 30-row sample combining the newest SAM.gov contract opportunities, Grants.gov grant opportunities, and USAspending.gov contract awards, with deadlines, agencies, NAICS codes and official links. For fresh, filtered data on demand, run the [SAM.gov Scraper: Government Contracts, RFPs & Federal Grants](https://apify.com/alaska-offgrid/sam-gov-contracts-grants-scraper) on Apify ($1.20 per 1,000 records). [See the sample](sam-gov-contracts-grants/).
+
 ## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
 Run any Actor in your browser on Apify or call it through the Apify API. Export results as JSON, CSV or Excel. Billing is per event through your Apify account, with credit-card payment and no crypto wallet required.
