@@ -11,6 +11,10 @@ Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one 
 
 [Public Data Desk MCP](public-data-mcp/) searches SAM.gov, Grants.gov, USAspending, and the CMS NPI Registry for free, with no account required. It also gives AI assistants access to our hosted pay-per-result data tools. [Download the installable extension](https://github.com/Git2TheChoppa/public-data-desk-examples/releases/download/public-data-mcp-v1.0.0/public-data-desk-mcp.mcpb).
 
+## Free sample: US federal grant opportunities (December 31, 2026 snapshot)
+
+A free 25-row sample of open federal grant opportunities, cleaned into a spreadsheet with close dates, days left, award ranges, funding categories and eligibility. [See the sample](federal-grant-opportunities-2027/).
+
 ## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
 Run any Actor in your browser on Apify or call it through the Apify API. Export results as JSON, CSV or Excel. Billing is per event through your Apify account, with credit-card payment and no crypto wallet required.
