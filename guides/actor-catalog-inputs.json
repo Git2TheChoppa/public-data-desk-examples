@@ -1,0 +1,136 @@
+{
+  "workday-jobs-scraper": {
+    "careerSites": [
+      "https://salesforce.wd12.myworkdayjobs.com/External_Career_Site",
+      "https://mastercard.wd1.myworkdayjobs.com/CorporateCareers",
+      "https://pfizer.wd1.myworkdayjobs.com/PfizerCareers"
+    ],
+    "maxItems": 30,
+    "maxItemsPerCompany": 10
+  },
+  "remote-jobs-aggregator": {
+    "postedWithinDays": 14,
+    "maxItems": 50
+  },
+  "enterprise-ats-jobs-scraper": {
+    "companies": [
+      "Zendesk | https://zendesk.bamboohr.com/careers",
+      "https://oatly.teamtailor.com/jobs"
+    ],
+    "maxItems": 4,
+    "maxItemsPerCompany": 2
+  },
+  "apple-app-store-reviews-monitor": {
+    "apps": [
+      "com.duolingo",
+      "ios:570060128"
+    ],
+    "stores": [
+      "google_play",
+      "app_store"
+    ],
+    "countries": [
+      "us"
+    ],
+    "reviewsPerApp": 50
+  },
+  "app-store-keyword-rank-tracker": {
+    "apps": [
+      "https://apps.apple.com/us/app/duolingo-language-lessons/id570060128"
+    ],
+    "keywords": [
+      "learn spanish",
+      "language learning"
+    ],
+    "countries": [
+      "us",
+      "gb"
+    ]
+  },
+  "academic-paper-search": {
+    "queries": [
+      "retrieval augmented generation"
+    ],
+    "maxResultsPerQuery": 20,
+    "yearFrom": 2024
+  },
+  "hacker-news-monitor": {
+    "queries": [
+      "apify",
+      "site:github.com"
+    ],
+    "searchIn": "both",
+    "daysBack": 30,
+    "maxResultsPerQuery": 20
+  },
+  "rss-feed-monitor": {
+    "urls": [
+      "https://blog.cloudflare.com",
+      "https://simonwillison.net"
+    ],
+    "maxItemsPerFeed": 10
+  },
+  "substack-scraper": {
+    "publications": [
+      "astralcodexten",
+      "https://www.lennysnewsletter.com",
+      "https://newsletter.pragmaticengineer.com"
+    ],
+    "maxPostsPerPublication": 10,
+    "maxItems": 30
+  },
+  "website-change-monitor": {
+    "urls": [
+      "https://www.python.org/downloads/",
+      "https://example.com"
+    ],
+    "keywords": [
+      "release"
+    ]
+  },
+  "wayback-machine-page-history": {
+    "urls": [
+      "apify.com/pricing"
+    ],
+    "collapse": "year",
+    "maxSnapshotsPerUrl": 5,
+    "fetchContent": true
+  },
+  "seo-site-audit-broken-link-checker": {
+    "startUrls": [
+      "https://books.toscrape.com"
+    ],
+    "maxPagesPerSite": 25
+  },
+  "website-tech-stack-detector": {
+    "urls": [
+      "wordpress.org",
+      "vercel.com"
+    ],
+    "maxItems": 2
+  },
+  "open-source-package-monitor": {
+    "packages": [
+      "npm:lodash@4.17.20",
+      "pypi:requests==2.25.0",
+      "go:github.com/gin-gonic/gin@v1.9.0"
+    ]
+  },
+  "pdf-text-table-extractor": {
+    "urls": [
+      "https://www.irs.gov/pub/irs-pdf/f1099msc.pdf"
+    ],
+    "pageRange": "1-2",
+    "maxItems": 1
+  },
+  "image-pdf-ocr-text-extractor": {
+    "urls": [
+      "https://tesseract.projectnaptha.com/img/eng_bw.png",
+      "https://www.irs.gov/pub/irs-pdf/fw9.pdf"
+    ],
+    "languages": [
+      "eng"
+    ],
+    "maxPdfPages": 2
+  }
+}

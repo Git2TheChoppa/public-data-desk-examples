@@ -1,9 +1,11 @@
-# Public Data Desk Examples: SEC EDGAR, Financial Data, Jobs, Contacts and MCP
+# Public Data Desk Examples: Government Data, SEC EDGAR, Jobs, Web Scraping and MCP
 
 Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one of two paths:
 
 - [**Hosted Apify Actors**](#hosted-apify-actors-instant-run-pay-per-event): available 24/7, no installation needed, with copy-paste `curl`, Node.js and Python examples.
 - [**Local stdio MCP server**](#local-stdio-mcp-server): connect Cursor, Claude Desktop or Claude Code to SEC filings, prediction markets, crypto and DeFi data.
+
+The catalog includes [16 additional Actors](#more-actors-jobs-app-reviews-research-and-website-monitoring) for Workday jobs, remote jobs, app reviews, academic papers and website monitoring.
 
 ---
 
@@ -47,6 +49,27 @@ Run any Actor in your browser on Apify or call it through the Apify API. Export 
 | [Website to Markdown for AI & RAG](https://apify.com/alaska-offgrid/web-page-to-markdown) | Clean Markdown and text chunks for AI and RAG pipelines | $1 | Apify |
 | [Email Verifier & List Cleaner](https://apify.com/alaska-offgrid/email-list-cleaner) | Verdict, score and reasons per email: syntax, MX, disposable, role, typos, duplicates | $0.80 | [email-list-cleaner/](email-list-cleaner/) |
 | [Audio Transcription: Video/MP3/Podcast to Text](https://apify.com/alaska-offgrid/podcast-audio-transcriber) | Whisper transcripts with timestamps, SRT/VTT and podcast RSS monitoring | See Actor page | [podcast-audio-transcriber/](podcast-audio-transcriber/) |
+
+### More Actors: jobs, app reviews, research and website monitoring
+
+| Actor | What you get | Price per 1,000 billed units | Example |
+| --- | --- | --- | --- |
+| [Workday Jobs Scraper: myworkdayjobs.com Careers & Monitor](https://apify.com/alaska-offgrid/workday-jobs-scraper) | Open jobs, salaries, locations and descriptions from Workday career sites | $1.50 (Job scraped) | [Input and command](guides/more-apify-actors.md#workday-jobs-scraper) |
+| [Remote Jobs Scraper: RemoteOK, WWR, Jobicy & HN (Deduped)](https://apify.com/alaska-offgrid/remote-jobs-aggregator) | Deduplicated remote jobs from Remote OK, We Work Remotely, Jobicy and Hacker News | $5.00 (Job scraped) | [Input and command](guides/more-apify-actors.md#remote-jobs-aggregator) |
+| [Enterprise ATS Jobs Scraper: Oracle, Taleo, iCIMS & BambooHR](https://apify.com/alaska-offgrid/enterprise-ats-jobs-scraper) | Jobs from Oracle, Taleo, iCIMS, BambooHR, Teamtailor and Rippling career pages | $2.00 (Job) | [Input and command](guides/more-apify-actors.md#enterprise-ats-jobs-scraper) |
+| [App Store & Google Play Reviews Scraper: Sentiment & Monitor](https://apify.com/alaska-offgrid/apple-app-store-reviews-monitor) | Apple App Store and Google Play reviews, ratings, sentiment and recurring topics | $0.15 (Review or app record) | [Input and command](guides/more-apify-actors.md#apple-app-store-reviews-monitor) |
+| [App Store Keyword Rank Tracker: iOS ASO Rankings by Country](https://apify.com/alaska-offgrid/app-store-keyword-rank-tracker) | iOS App Store keyword rankings, changes and competitors by country | $1.50 (Ranking checked) | [Input and command](guides/more-apify-actors.md#app-store-keyword-rank-tracker) |
+| [Academic Paper Search: arXiv, PubMed, Crossref & PDFs](https://apify.com/alaska-offgrid/academic-paper-search) | Scholarly papers from Crossref, arXiv and Europe PMC, with abstracts, PDFs and BibTeX | $4.00 (Paper returned) | [Input and command](guides/more-apify-actors.md#academic-paper-search) |
+| [Hacker News Scraper: Stories, Comments & Brand Mentions](https://apify.com/alaska-offgrid/hacker-news-monitor) | Hacker News stories and comments mentioning brands, products or domains | $3.00 (Story or comment returned) | [Input and command](guides/more-apify-actors.md#hacker-news-monitor) |
+| [RSS, Atom & JSON Feed Scraper: Auto-Discover & Full Text](https://apify.com/alaska-offgrid/rss-feed-monitor) | RSS, Atom and JSON feed entries, with feed discovery and optional full article text | $4.00 (Feed item returned) | [Input and command](guides/more-apify-actors.md#rss-feed-monitor) |
+| [Substack Newsletter Scraper: Posts, Full Markdown & Monitor](https://apify.com/alaska-offgrid/substack-scraper) | Public Substack newsletter posts as Markdown, with publication and engagement data | $1.80 (Post scraped) | [Input and command](guides/more-apify-actors.md#substack-scraper) |
+| [Website Change Detection Monitor: Page Diff & Keyword Alerts](https://apify.com/alaska-offgrid/website-change-monitor) | Changes to web pages, added and removed lines, and keyword matches | $4.00 (Page checked) | [Input and command](guides/more-apify-actors.md#website-change-monitor) |
+| [Wayback Machine Scraper: Page History, Markdown & Diffs](https://apify.com/alaska-offgrid/wayback-machine-page-history) | Internet Archive snapshots of a URL or domain, with optional content and diffs | $4.00 (Snapshot returned) | [Input and command](guides/more-apify-actors.md#wayback-machine-page-history) |
+| [Technical SEO Audit & Broken Link Checker: Website Crawler](https://apify.com/alaska-offgrid/seo-site-audit-broken-link-checker) | Technical SEO issues, broken links, redirects and page scores | $6.00 (Page audited) | [Input and command](guides/more-apify-actors.md#seo-site-audit-broken-link-checker) |
+| [Website Tech Stack Detector: Wappalyzer & BuiltWith Alt](https://apify.com/alaska-offgrid/website-tech-stack-detector) | Website CMS, ecommerce, analytics, frameworks, CDN and hosting technologies | $4.00 (Site) | [Input and command](guides/more-apify-actors.md#website-tech-stack-detector) |
+| [Open-Source Package Monitor: Releases, CVEs & Scorecards](https://apify.com/alaska-offgrid/open-source-package-monitor) | Software package releases, known advisories, licenses and OpenSSF Scorecards | $5.00 (Package checked) | [Input and command](guides/more-apify-actors.md#open-source-package-monitor) |
+| [PDF to Text, Tables & RAG Chunks Extractor from URLs](https://apify.com/alaska-offgrid/pdf-text-table-extractor) | Text, tables and metadata from text-based PDF URLs | $5.00 (Document) | [Input and command](guides/more-apify-actors.md#pdf-text-table-extractor) |
+| [Image & Scanned PDF OCR: Extract Text in 38 Languages](https://apify.com/alaska-offgrid/image-pdf-ocr-text-extractor) | Text extracted from images and scanned PDFs, with confidence scores | $2.00 (Page read) | [Input and command](guides/more-apify-actors.md#image-pdf-ocr-text-extractor) |
 
 Prices are for returned results; a small Actor start fee also applies to most Actors. Check each Actor's page for current pricing and its input schema. [Browse all Public Data Desk Actors](https://apify.com/alaska-offgrid).
 
