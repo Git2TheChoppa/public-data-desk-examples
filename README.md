@@ -7,10 +7,11 @@ Ready-to-run examples for **Public Data Desk** public-data APIs. Start with one 
 
 ---
 
-## How-to guides: federal contracts, grants, and healthcare providers
+## How-to guides: federal contracts, grants, healthcare providers, and Open Payments
 
 - [How to pull SAM.gov contract opportunities and Grants.gov grants into a spreadsheet](guides/sam-gov-contracts-and-grants-gov-to-spreadsheet.md)
 - [How to download NPI registry provider lists by state and specialty](guides/download-npi-registry-providers-by-state-and-specialty.md)
+- [How to download CMS Open Payments records by state, specialty, or company](guides/cms-open-payments-by-state-specialty-or-company.md)
 
 ## New: free federal contracts, grants, and healthcare provider search
 
@@ -27,6 +28,8 @@ A free 30-row sample combining the newest SAM.gov contract opportunities, Grants
 ## Free sample: NPI Registry healthcare providers (December 31, 2026 snapshot)
 
 A free 20-row sample of active Alaska cardiologists from the official CMS NPPES NPI Registry, with NPIs, specialties, licenses, practice addresses, phone numbers, and official profile links. For fresh, filtered data on demand, run the [NPI Registry Scraper: CMS Doctor List & Healthcare Providers](https://apify.com/alaska-offgrid/npi-registry-healthcare-provider-scraper) on Apify ($0.80 per 1,000 records). [See the sample](npi-healthcare-providers/).
+
+A free 25-row sample of 2025 CMS Open Payments records for cardiology recipients in Alaska, with recipient NPIs, specialties, paying companies, amounts, payment dates, nature of payment, and related products. For fresh, filtered data on demand, run the [CMS Open Payments Scraper: Physician & Pharma Payment Records](https://apify.com/alaska-offgrid/cms-open-payments-scraper) on Apify ($1.20 per 1,000 records). [See the sample](cms-open-payments/).
 
 ## Hosted Apify Actors (Instant Run, Pay-Per-Event)
 
