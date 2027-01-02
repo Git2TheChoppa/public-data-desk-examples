@@ -30,3 +30,5 @@ Records come from the official CMS NPPES NPI Registry, which is free to search a
 The registry does not include email addresses. The information is self-reported by providers to CMS and may be out of date; an NPI does not by itself confirm a current license. This sample is a snapshot from December 31, 2026.
 
 Follow CMS NPPES terms and applicable privacy and marketing laws when using this data. Public Data Desk is not affiliated with or endorsed by CMS.
+
+A larger free CC0 dataset of individual providers returned for the cardiovascular disease taxonomy in 11 states is in [datasets/npi-cardiovascular-disease-11-states](../datasets/npi-cardiovascular-disease-11-states/).
