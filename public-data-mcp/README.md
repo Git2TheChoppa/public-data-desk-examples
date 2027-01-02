@@ -2,6 +2,9 @@
 
 <!-- mcp-name: io.github.Git2TheChoppa/public-data-desk -->
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-git2thechoppa-public-data-desk-examples-36361e59/badge.svg)](https://www.tensorblock.co/mcp/servers/github-git2thechoppa-public-data-desk-examples-36361e59)
+
+
 Public Data Desk is a local MCP server for AI assistants and developers. It runs on your computer and needs no dependencies. Its free tools connect directly to official public data sources.
 
 - **Free, no account:** search SAM.gov contract opportunities, Grants.gov grants, and USAspending awards.
